@@ -271,7 +271,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         stopped = false
         loadError = nil
         // リスト一覧だけは、直接読み込むと X が起動画面のまま止まる（仕様 6.3）
-        if webView.url == nil || page == .lists { load("/home") } else { webView.reload() }
+        if webView.url == nil { start() } else if page == .lists { load("/home") } else { webView.reload() }
     }
 
     private func autoReload() {
@@ -291,6 +291,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
     private func renew() async {
         guard let image = try? await webView.takeSnapshot(configuration: nil) else { return }
+        let here = page == .lists ? nil : webView.url
         cover = image
         if await call("return window.komado?.renew()") as? Bool == true {
             if cover === image { cover = nil }
@@ -298,7 +299,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         }
         // 投稿が出なかった。負担を重ねないよう 5 分休む
         restUntil = .now + 300
-        webView.reload()
+        // 途中の何もない画面にいるかもしれないので、読み直さずに、元の画面を開く
+        if let here { webView.load(URLRequest(url: here)) } else { load("/home") }
         let end = Date.now + 10
         while cover === image, .now < end { try? await Task.sleep(for: .milliseconds(100)) }
         if cover === image { cover = nil }
@@ -307,11 +309,11 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// 素の表示の入り切りを反映する
     func applyPlain() {
         installScript()
+        reload() // page を見て決めるので、page を変える前に
         page = .raw
         health = [:]
         missing = []
         isDark = nil
-        reload()
     }
 
     /// ページのリンクを押す。なければ URL を読み込む
@@ -373,6 +375,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             if destination(for: url) == .inside { self?.visit(url.path() + (url.query().map { "?" + $0 } ?? "")) } else if destination(for: url) == .browser { NSWorkspace.shared.open(url) }
         }
         self.peek = peek
+        peek.inside = false // 札を押して閉じたときは、離れた知らせが来ない
         peek.show(name, zoom: settings.pageZoom)
         let zoom = settings.pageZoom
         peekBox = CGRect(x: box.minX * zoom, y: box.minY * zoom, width: box.width * zoom, height: box.height * zoom)
@@ -422,6 +425,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loadError = nil
+        stopped = false
         sort = nil
         startTask?.cancel()
         isStarting = !settings.plainMode && !isReturning && cover == nil
@@ -445,7 +449,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         log.error("web content process terminated")
         // 1回だけ自動で読み直す。5分以内にまた止まったら利用者に任せる
-        if lastCrash.timeIntervalSinceNow < -300 { lastCrash = .now; webView.reload() } else { stopped = true }
+        if lastCrash.timeIntervalSinceNow < -300 { lastCrash = .now; reload() } else { stopped = true }
     }
 
     /// 投稿に付ける写真を選ぶ

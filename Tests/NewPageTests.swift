@@ -380,6 +380,47 @@ struct NewPageTests {
         #expect(try await b.hiddenKeys() == [])
     }
 
+    // MARK: 戻す・送り直す
+
+    @Test func removingTheLastMuteBringsBackPartOfATalk() async throws {
+        let talk = New.row("home-conversation-1", New.post(0) + New.post(1, "見たくない言葉", user: 2))
+        let b = try await ready("/home", New.page([talk]), mute("見たくない"))
+        let gone = "return [...document.querySelectorAll('[role=article]')].map(e => e.hasAttribute('data-app-gone'))"
+        #expect(try await b.js(gone) as? [Bool] == [false, true])
+        b.config["mutes"] = [Any]()
+        try await b.js("window.komado.setConfig(config)", ["config": b.config])
+        #expect(try await b.js(gone) as? [Bool] == [false, false])
+    }
+
+    @Test func listNameIsSentAgainAfterComingBack() async throws {
+        let b = try await ready("/i/lists/1000000000000000001", New.page([New.tweet(0)], before: "<h1>作り物のリスト</h1>"))
+        try await b.settle()
+        let names = { b.messages.filter { if case .listName = $0 { true } else { false } }.count }
+        #expect(names() == 1)
+        for path in [post, "/i/lists/1000000000000000001"] {
+            try await b.js("history.pushState(null, '', path); document.querySelector('main').append(document.createElement('i'))", ["path": path])
+            try await b.settle()
+        }
+        #expect(names() == 2)
+    }
+
+    /// 並び順が見つからなければ、見えないメニューを残さない
+    @Test func failedSortLeavesNoInvisibleMenu() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let result = try await b.js("""
+        window.keys = 0;
+        window.setTimeout = work => { const c = new MessageChannel(); c.port1.onmessage = work; c.port2.postMessage(0); }; // 4 秒を待たない
+        addEventListener('keydown', e => { if (e.key === 'Escape') window.keys++; });
+        document.querySelector('[data-pinned-timeline=following]').addEventListener('click', e => {
+          document.querySelectorAll('[role=tab]').forEach(t => t.setAttribute('aria-selected', t === e.currentTarget));
+          document.querySelector('[role=menu]') ?? document.body.insertAdjacentHTML('beforeend', '<div role=menu><div role=menuitemradio>知らない言葉</div></div>');
+        });
+        const done = await window.komado.selectHome('following', 'recent');
+        return [done, !!document.querySelector('[data-app-quiet]'), window.keys === 1];
+        """) as? [Bool]
+        #expect(result == [false, false, true])
+    }
+
     // MARK: アイコンの長押し・押し込み
 
     private func peeks(_ b: SampleBrowser) -> [String?] { b.messages.compactMap { if case .peek(let name, _) = $0 { .some(name) } else { nil } } }

@@ -95,7 +95,7 @@ struct MuteTester {
     func problem(with rule: MuteRule) -> String? {
         if rule.pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "内容を入れてください" }
         if rule.pattern.count > 200 { return "200文字までです" }
-        return call("rules => compileMutes(rules).length", [[rule.payload]])?.toInt32() == 1 ? nil : "正規表現の書き方が正しくありません"
+        return call("rules => compileMutes(rules).length", [[rule.payload]])?.toInt32() == 1 ? nil : "書き方が正しくないか、使えない形（かっこのまとまりの繰り返し）が入っています"
     }
 
     func matches(_ rule: MuteRule, _ text: String) -> Bool {

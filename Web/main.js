@@ -43,6 +43,7 @@ function checkRoute() {
   broken = new Set();
   cache = new WeakMap(); seen = new Map(); streak = 0;
   clearMarks();
+  for (const type of ['listName', 'health', 'stats']) delete last[type]; // アプリは画面が変わると忘れるので、同じ内容でも送り直す
   send('route', route.page === 'list' ? { page: 'list', listId: route.id } : { page: route.page });
   if (IDLE.has(route.page)) return true;
   root.setAttribute('data-app-on', route.page);
@@ -386,7 +387,7 @@ const isOn = tab => tab?.getAttribute('aria-selected') === 'true';
 
 // ---- 健康診断（仕様 9.2） ----
 function checkHealth(final = false) {
-  if (document.hidden) { timers.push(setTimeout(guard(() => checkHealth(final)), 3000)); return; }
+  if (document.hidden || turning) { timers.push(setTimeout(guard(() => checkHealth(final)), 3000)); return; }
   const groups = {}, missing = [];
   const judge = (group, known, ...names) => {
     const absent = names.filter(name => !one(name));
@@ -425,9 +426,17 @@ const guard = work => (...args) => {
 const watcher = new MutationObserver(guard(records => {
   const moved = checkRoute();
   if (route.page === 'raw') hideNav();
-  if (IDLE.has(route.page) || broken.has('timeline')) return;
+  if (IDLE.has(route.page)) return;
+  // 読み込みが遅くて「壊れた」としただけなら、投稿が並んだ時点で元に戻す
+  const healed = broken.has('timeline') && one('row') && one('post');
+  if (healed) {
+    broken.delete('timeline');
+    root.setAttribute('data-app-on', route.page);
+    timers.push(setTimeout(guard(() => checkHealth(true)), 1000));
+  }
+  if (broken.has('timeline')) return;
   // 描かれる前に付け直す。遅れると、隠したものが一瞬見えてちらつく
-  if (moved) { halt(); all('row').forEach(applyRow); applyFrame(); }
+  if (moved || healed) { halt(); all('row').forEach(applyRow); applyFrame(); }
   else {
     const rows = new Set();
     for (const { target, addedNodes } of records) {
@@ -728,7 +737,12 @@ function navigate(target) {
 /** アプリのボタンから X のメニューをたどる間、そのメニューを見せない */
 const quietly = work => async (...args) => {
   quiet = true;
-  try { return await work(...args); } finally { quiet = false; }
+  let done = false;
+  try { return done = await work(...args); } finally {
+    quiet = false;
+    // うまくいかなければ、見えないまま開いているメニューを閉じる
+    if (!done) all('menu').forEach(e => { e.removeAttribute('data-app-quiet'); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  }
 };
 async function openLists() {
   if (isNew()) return !!config.ownName && open(`/${config.ownName}/lists`);

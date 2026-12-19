@@ -110,8 +110,8 @@ function applyNewRow(row) {
   if (config.hideAds && !broken.has('ads') && isNewAd(row)) reason = 'ad';
   else if (config.hideSuggestions && /^(who-to-follow|list-to-follow)/.test(key)) reason = 'suggestion';
   else if (route.page === 'explore' && config.place === 'trends' && key.startsWith('frame-')) reason = 'banner';
-  else if (MUTING.has(route.page) && mutes.length) {
-    const muted = posts.filter(post => {
+  else if (MUTING.has(route.page)) {
+    const muted = !mutes.length ? [] : posts.filter(post => {
       const text = textOf(post);
       let known = cache.get(post);
       if (known?.text !== text || known.version !== version) cache.set(post, known = { text, version, muted: !post.hasAttribute('data-app-opened') && isMuted(text, mutes, onMuteError) });

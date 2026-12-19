@@ -63,10 +63,39 @@ struct PageTests {
 
     @Test func slowRuleStops() async throws {
         let b = SampleBrowser()
-        b.config["mutes"] = [mute("(a+)+$", kind: "regex", id: "slow")]
-        try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "a", count: 27) + "!"), SamplePost()]))
+        b.config["mutes"] = [mute(".*.*.*x", kind: "regex", id: "slow")]
+        try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "あ", count: 250)), SamplePost()]))
         try await b.settle()
         #expect(b.messages.contains(.ruleError(id: "slow", reason: "slow")))
+    }
+
+    /// 短い文でも終わらなくなる形は、保存も判定もしない。ふつうの正規表現は使える
+    @Test func repeatedGroupsAreRefused() {
+        let tester = MuteTester()
+        let problem = { (pattern: String) in tester.problem(with: MuteRule(kind: .regex, pattern: pattern)) }
+        for bad in ["(a+)+$", "(a|a)*b", "(a+){9,}", "[)](a+)+"] { #expect(problem(bad) != nil) }
+        for good in ["(自動車|バイク)の日", "\\)+", "[)]+", "a+b*", "(広告)?です"] { #expect(problem(good) == nil) }
+    }
+
+    /// 読み込みが遅いだけで「壊れた」としても、投稿が並んだら作り替えを戻し、直ったと知らせる
+    @Test(.timeLimit(.minutes(1))) func lateListIsDressedAfterAll() async throws {
+        let b = SampleBrowser()
+        try await b.open("https://x.com/home", Sample.page([SamplePost()]))
+        // 15 秒は待たず、別の画面から戻ったときの時計を縮めて試す
+        try await b.js("""
+        const real = setTimeout, list = document.querySelector('#list');
+        window.setTimeout = (work, wait) => real(work, wait >= 3000 ? 50 : wait);
+        window.kept = [...list.children];
+        list.replaceChildren();
+        for (const path of ['/notifications', '/home']) { history.pushState(null, '', path); list.append(document.createElement('i')); await new Promise(done => real(done, 100)); }
+        """)
+        let broken = { b.messages.last { if case .health = $0 { true } else { false } }.map { if case .health(let groups, _) = $0 { groups["timeline"] == .broken } else { false } } ?? false }
+        while !broken() { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(try await b.count("[data-app-post]") == 0)
+        try await b.js("document.querySelector('#list').replaceChildren(...window.kept)")
+        try await b.settle()
+        #expect(try await b.count("[data-app-post]") == 1)
+        while broken() { try await Task.sleep(for: .milliseconds(300)) }
     }
 
     /// 終わらない式でも、画面を固めない
@@ -373,6 +402,7 @@ struct PageTests {
         func asked() -> Int { b.messages.filter { $0 == .refresh }.count }
         #expect(try await b.js("return window.komado.refresh()") as? Bool == false)
         try await b.js("window.komado.refresh(0); window.komado.refresh()")
+        try await b.settle() // 知らせは、呼び出しの返事より遅れて届くことがある
         #expect(asked() == 1)
         // 自分で下へ送ったら頼まない。X が新着を上に積んでずれただけなら、上へ戻す
         let wait = "await new Promise(r => setTimeout(r, 1700)); "
