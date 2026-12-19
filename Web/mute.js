@@ -10,7 +10,7 @@ function compileMutes(rules, onError = () => {}) {
       if (rule.kind === 'regex') {
         const re = new RegExp(rule.pattern, 'iu');
         // かっこのまとまりの繰り返しは、短い文でも終わらなくなることがあるので断る。[ ] の中と、\ を付けた字は数えない
-        if (/\)[*+{]/.test(rule.pattern.replace(/\\.|\[(?:\\.|[^\]])*\]/g, '_'))) throw 0;
+        if (/\)[*+{]/.test(rule.pattern.replace(/\\.|\[(?:\\.|[^\]\\])*\]/g, '_'))) throw 0;
         // shortcut: 正規表現は初めの 400 文字だけ。JavaScript は途中で止められず、重い式で画面が固まるため
         return [{ id: rule.id, expires, test: text => re.test(text.slice(0, 400)) }];
       }

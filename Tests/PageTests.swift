@@ -66,6 +66,7 @@ struct PageTests {
         b.config["mutes"] = [mute(".*.*.*x", kind: "regex", id: "slow")]
         try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "あ", count: 250)), SamplePost()]))
         try await b.settle()
+        for _ in 0..<150 where !b.messages.contains(.ruleError(id: "slow", reason: "slow")) { try await Task.sleep(for: .milliseconds(200)) }
         #expect(b.messages.contains(.ruleError(id: "slow", reason: "slow")))
     }
 
@@ -74,6 +75,8 @@ struct PageTests {
         let tester = MuteTester()
         let problem = { (pattern: String) in tester.problem(with: MuteRule(kind: .regex, pattern: pattern)) }
         for bad in ["(a+)+$", "(a|a)*b", "(a+){9,}", "[)](a+)+"] { #expect(problem(bad) != nil) }
+        // 見分ける式そのものも、固まらない
+        #expect(problem("[" + String(repeating: "\\\\", count: 90)) != nil)
         for good in ["(自動車|バイク)の日", "\\)+", "[)]+", "a+b*", "(広告)?です"] { #expect(problem(good) == nil) }
     }
 
