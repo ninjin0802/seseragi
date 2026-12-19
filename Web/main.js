@@ -200,6 +200,7 @@ function dressRow(row) {
 // ---- 一覧のまわり ----
 /** Mac の部品と役目が重なるものを隠す（仕様 6.1）。描かれる前に済ませる */
 function applyChrome() {
+  all('personCard').forEach(e => mark(e, 'theirs')); // 3 件の札と重なるときに隠す（仕様 6.11）
   if (isNew()) return applyNewChrome();
   const gone = e => e?.toggleAttribute('data-app-gone', true);
   // 箱を探すと画面の配置の計算が走って重い。画面が少し変わるたびに呼ばれるので、印が付いていれば探さない
@@ -447,7 +448,14 @@ let wasSelected = false, refresher, refreshed = 0, touched = -Infinity, driven =
 /** 押したものが、それ自身の動きを持つか。新しい版で投稿の全面にかぶせてあるリンクは数えない */
 const isBusy = target => { const hit = target.closest(INTERACTIVE); return !!hit && !hit.hasAttribute('data-app-sheet'); };
 const postAt = event => IDLE.has(route.page) || event.button !== 0 ? null : event.target.closest?.('[data-app-post]');
-const onDown = event => { glide = null; pressed = false; touched = performance.now(); wasSelected = !!postAt(event)?.contains(document.activeElement); };
+const onDown = event => {
+  glide = null;
+  pressed = false;
+  clearTimeout(holdTimer);
+  const avatar = event.button === 0 && !event.ctrlKey && faceAt(event);
+  if (avatar) holdTimer = setTimeout(() => peek(avatar), 500);
+  touched = performance.now(); wasSelected = !!postAt(event)?.contains(document.activeElement);
+};
 const compose = (replyTo = '') => { delete last.compose; send('compose', { replyTo }); };
 /** 返信は、一覧の上の書き込み欄で書く（仕様 6.4） */
 function reply(post) {
@@ -484,37 +492,36 @@ const onMenu = event => {
   caret.click();
   setTimeout(() => post.removeAttribute('data-app-menu'), 1000);
 };
-// アイコンに 0.5 秒とどまったら、その人の最近の投稿を出してもらう（仕様 6.11）
-let hovering = null, hoverTimer, peeking = false;
+// アイコンを長押しするか、トラックパッドを押し込んだら、その人の最近の投稿を出してもらう（仕様 6.11）。置いただけのときは、X のプロフィールの札に任せる
+let hovering = null, holdTimer, peeking = false, pressed = false;
+const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
 function leave() {
-  clearTimeout(hoverTimer);
+  clearTimeout(holdTimer);
   hovering = null;
-  if (peeking) { peeking = false; delete last.peek; send('peek', { name: '' }); }
+  if (peeking) { peeking = false; document.documentElement.removeAttribute('data-app-peeking'); delete last.peek; send('peek', { name: '' }); }
 }
 const onHover = event => {
-  const avatar = IDLE.has(route.page) || !event.target.closest ? null : around('avatar', event.target);
-  // X のプロフィールの札は出さない。重なるうえ、その分の通信も起きる
-  if (avatar) event.stopPropagation();
+  const avatar = faceAt(event);
   if (avatar === hovering) return;
   leave();
-  if (!avatar || !ownerOf(avatar)) return;
   hovering = avatar;
-  hoverTimer = setTimeout(() => peek(avatar), 500);
 };
 function peek(avatar) {
+  clearTimeout(holdTimer);
   if (!avatar.isConnected) return leave();
+  pressed = true; // 指を離したときのクリックで、プロフィールへ移らない
+  if (peeking && hovering === avatar) return;
   const { left, top, width, height } = avatar.getBoundingClientRect();
-  clearTimeout(hoverTimer);
   hovering = avatar;
   peeking = true;
+  document.documentElement.setAttribute('data-app-peeking', '');
   delete last.peek;
   send('peek', { name: ownerOf(avatar), x: left, y: top, width, height });
 }
-// トラックパッドを押し込んだら、待たずに出す。macOS の「調べる」は止め、指を離したときのクリックでも移らない
-let pressed = false;
-const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
+const onUp = () => clearTimeout(holdTimer);
+// macOS の「調べる」と、長押し中にリンクをつまんで運ぶ動きは止める
 const onPress = event => { if (faceAt(event)) event.preventDefault(); };
-const onDeepPress = event => { const avatar = faceAt(event); if (!avatar) return; pressed = true; if (!peeking || hovering !== avatar) peek(avatar); };
+const onDeepPress = event => { const avatar = faceAt(event); if (avatar) peek(avatar); };
 const onOut = event => { if (!event.relatedTarget) leave(); };
 const onKey = event => {
   glide = null;
@@ -618,7 +625,7 @@ function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒�
   const now = performance.now();
   if (route.page === 'notifications') wait = Math.max(wait, 60000); // 回数の上限を確かめていないので、控えめにする
   if (!config.autoRefresh || !RENEWING.has(route.page) || document.hidden || one('dialog') || one('menu')) return false;
-  if (hovering || now - touched < 10000 || !getSelection().isCollapsed) return false;
+  if (hovering || one('personCard') || now - touched < 10000 || !getSelection().isCollapsed) return false;
   if ([...document.querySelectorAll('video')].some(v => !v.paused && !v.muted)) return false;
   // 下を読んでいる。手を止めて 1 分たつまでは、何も動かさない
   if (glide) return false;
@@ -646,6 +653,8 @@ function disable() {
   removeEventListener('mouseover', onHover, true);
   removeEventListener('pointerover', onHover, true);
   removeEventListener('mouseout', onOut, true);
+  removeEventListener('mouseup', onUp, true);
+  removeEventListener('dragstart', onPress, true);
   removeEventListener('webkitmouseforcewillbegin', onPress, true);
   removeEventListener('webkitmouseforcedown', onDeepPress, true);
   removeEventListener('scroll', onScroll, true);
@@ -768,6 +777,8 @@ Promise.resolve(send('hello')).then(guard(reply => {
   addEventListener('mouseover', onHover, true);
   addEventListener('pointerover', onHover, true);
   addEventListener('mouseout', onOut, true);
+  addEventListener('mouseup', onUp, true);
+  addEventListener('dragstart', onPress, true);
   addEventListener('webkitmouseforcewillbegin', onPress, true);
   addEventListener('webkitmouseforcedown', onDeepPress, true);
   setConfig(reply.config);

@@ -65,7 +65,7 @@ const MARKERS = {
   followButton: { css: '[data-testid$="-follow"]', checked: '2026-12-20' },
   personButton: { css: '[data-testid="UserCell"] button', checked: '2026-12-20' },
   followsMe: { css: '[data-testid="userFollowIndicator"]', checked: '2026-12-20' },
-  personCard: { css: '[data-testid="HoverCard"]', checked: '2026-12-20' },
+  personCard: { now: '[data-base-ui-portal] [data-open][data-side] > [data-base-ui-focusable]', css: '[data-testid="HoverCard"]', checked: '2026-12-20' },
   listCell: { css: '[data-testid="listCell"]', checked: '2026-12-20' },
   replyBox: { css: '[data-testid="inline_reply_offscreen"]', checked: '2026-12-20' },
   prompt: { css: '[data-testid="inlinePrompt"]', checked: '2026-12-20' },
@@ -229,4 +229,4 @@ function routeOf(path) {
   return { page: 'raw' };
 }
 // 元の一覧の上に重なって出る画面（写真の拡大、投稿欄）
-const isOverlay = path => /^\/compose\/|\/(photo|video)\/\d+\/?$/.test(path) || !!one('dialog');
+const isOverlay = path => /^\/compose\//.test(path) || /\/(photo|video)\/\d+\/?$/.test(path) || !!one('dialog');

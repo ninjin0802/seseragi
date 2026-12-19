@@ -67,8 +67,8 @@ final class SampleBrowser: NSObject, WKScriptMessageHandlerWithReply {
         window.contentView = web
         let controller = web.configuration.userContentController
         controller.addScriptMessageHandler(self, contentWorld: world, name: "app")
-        // テストの窓は「隠れている」扱いになり、健康診断が始まらないので、見えていることにする。描く合図も間引かれるので、16 ミリ秒ずつ進む作り物の時計で代え、位置を残す
-        controller.addUserScript(WKUserScript(source: "Object.defineProperty(document, 'hidden', { value: false }); let frame = 0; window.path = []; window.requestAnimationFrame = f => { const c = new MessageChannel(); c.port1.onmessage = () => { window.path.push(scrollY); f(frame += 16); }; c.port2.postMessage(0); }", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
+        // テストの窓は「隠れている」扱いになり、健康診断が始まらないので、見えていることにする。動きを減らす設定は、Mac によらず切っておく（GitHub の Mac では入っている）。描く合図も間引かれるので、16 ミリ秒ずつ進む作り物の時計で代え、位置を残す
+        controller.addUserScript(WKUserScript(source: "Object.defineProperty(document, 'hidden', { value: false }); const media = matchMedia.bind(window); window.matchMedia = q => q.includes('reduced-motion') ? { matches: !!window.still } : media(q); let frame = 0; window.path = []; window.requestAnimationFrame = f => { const c = new MessageChannel(); c.port1.onmessage = () => { window.path.push(scrollY); f(frame += 16); }; c.port2.postMessage(0); }", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
         controller.addUserScript(WKUserScript(source: script, injectionTime: script == Browser.script ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true, in: world))
     }
 

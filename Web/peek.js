@@ -1,4 +1,4 @@
-// アイコンにマウスを置いたときの、最近の投稿（仕様 6.11）。X のページが出したものから、自前の札を組み立てる。文はアプリに渡さない
+// アイコンを長押ししたときの、最近の投稿（仕様 6.11）。X のページが出したものから、自前の札を組み立てる。文はアプリに渡さない
 if (location.protocol !== 'https:' || location.hostname !== 'x.com' || window !== top) return;
 
 const root = document.documentElement, sheet = new CSSStyleSheet();

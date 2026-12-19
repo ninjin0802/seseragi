@@ -380,17 +380,67 @@ struct NewPageTests {
         #expect(try await b.hiddenKeys() == [])
     }
 
-    // MARK: アイコンを置く・押し込む
+    // MARK: アイコンの長押し・押し込み
 
     private func peeks(_ b: SampleBrowser) -> [String?] { b.messages.compactMap { if case .peek(let name, _) = $0 { .some(name) } else { nil } } }
 
-    @Test func restingOnAFaceAsksOnceAfterAPause() async throws {
+    /// アイコンの上で、決めた合図を順に出す
+    private func face(_ b: SampleBrowser, _ types: String...) async throws {
+        try await b.js("const face = document.querySelector('[data-app-face2] img'); for (const t of types) face.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, button: 0 }))", ["types": types])
+    }
+
+    @Test func restingOnAFaceIsLeftToX() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
-        try await b.js("document.querySelector('[data-app-face2] img').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        try await b.js("window.seen = 0; document.querySelector('#list').addEventListener('mouseover', () => window.seen++)")
+        try await face(b, "pointerover", "mouseover")
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(peeks(b) == [])
+        #expect(try await b.js("return window.seen") as? Int == 1)
+    }
+
+    @Test func holdingAFaceOpensOnceWithoutMoving() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("window.hits = 0; document.querySelector('#list').addEventListener('click', e => { e.preventDefault(); window.hits++; })")
+        try await face(b, "mouseover", "mousedown")
         try await Task.sleep(for: .milliseconds(200))
         #expect(peeks(b) == [])
         try await Task.sleep(for: .milliseconds(600))
         #expect(peeks(b) == ["sample_user_1"])
+        try await face(b, "mouseup", "click")
+        #expect(try await b.js("return window.hits") as? Int == 0)
+        // 離れたら閉じる
+        try await b.js("document.querySelector('[id$=\"-text\"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        try await b.settle()
+        #expect(peeks(b) == ["sample_user_1", nil])
+    }
+
+    @Test func aShortClickOnAFaceStillOpensTheProfile() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("window.hits = 0; document.querySelector('#list').addEventListener('click', e => { e.preventDefault(); window.hits++; })")
+        try await face(b, "mouseover", "mousedown", "mouseup", "click")
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(peeks(b) == [])
+        #expect(try await b.js("return window.hits") as? Int == 1)
+    }
+
+    @Test func leavingAFaceWhileHoldingOpensNothing() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await face(b, "mouseover", "mousedown")
+        try await b.js("document.querySelector('[id$=\"-text\"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(peeks(b) == [])
+    }
+
+    @Test func theProfileCardHidesOnlyWhileThePostsAreShown() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.body.insertAdjacentHTML('beforeend', '<div data-base-ui-portal><div data-open data-side=bottom role=presentation><div id=theirs data-open data-side=bottom data-base-ui-focusable>人物</div></div></div>')")
+        try await b.settle()
+        let seen = "return getComputedStyle(document.querySelector('#theirs')).visibility"
+        #expect(try await b.js(seen) as? String == "visible")
+        try await face(b, "mouseover", "mousedown", "webkitmouseforcedown")
+        #expect(try await b.js(seen) as? String == "hidden")
+        try await b.js("document.querySelector('[id$=\"-text\"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        #expect(try await b.js(seen) as? String == "visible")
     }
 
     @Test func pressingDeepOnAFaceOpensAtOnceWithoutMoving() async throws {

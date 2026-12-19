@@ -13,6 +13,7 @@
 [data-app-on] [data-app-slim]::before { content: "ミュートした投稿"; display: block; padding: 0 12px 0 54px; font: 11px/20px system-ui; color: var(--app-sub) }
 [data-app-on] [data-app-slim="ad"]::before { content: "広告" }
 [data-app-gone] { display: none !important }
+[data-app-peeking] [data-app-theirs] { visibility: hidden !important }
 [data-app-on] [data-app-upsell], [data-app-on] [data-app-aside] { display: none !important }
 [data-app-on="explore"] [data-app-column]:has([data-app-aside="search"])::after {
   content: "探したい言葉を入れてください"; position: fixed; inset: 45% 0 auto; text-align: center; font: 13px/20px system-ui; color: var(--app-sub); pointer-events: none;

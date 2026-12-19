@@ -7,7 +7,7 @@ enum New {
     static func id(_ i: Int) -> Int { 1_000_000_000_000_000_001 + i }
 
     static func face(_ user: Int) -> String {
-        "<div data-anchor-to-hovered-child><div><a tabindex=-1 href='/sample_user_\(user)'><img style='width:40px;height:40px'></a></div></div>"
+        "<div data-anchor-to-hovered-child style='position:relative;z-index:1'><div><a tabindex=-1 href='/sample_user_\(user)'><img style='width:40px;height:40px'></a></div></div>"
     }
     /// 一覧の中の投稿
     static func post(_ i: Int, _ text: String = "作り物の文", user: Int = 1, social: Bool = false, quote: String = "", media: String = "", head: String = "") -> String {

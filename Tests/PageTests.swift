@@ -72,9 +72,9 @@ struct PageTests {
     /// 終わらない式でも、画面を固めない
     @Test(.timeLimit(.minutes(1))) func endlessRuleDoesNotFreeze() async throws {
         let b = SampleBrowser()
-        b.config["mutes"] = [mute(".*.*.*x", kind: "regex", id: "endless")]
+        b.config["mutes"] = [mute(".*.*x", kind: "regex", id: "endless")]
         let start = Date.now
-        try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "あ", count: 4000))]))
+        try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "あ", count: 10000))]))
         try await b.settle()
         #expect(Date.now.timeIntervalSince(start) < 10)
         #expect(try await b.count("[data-app-post]") == 1)
@@ -543,7 +543,7 @@ struct PageTests {
         #expect(try await b.count("[data-app-compose]") == 0)
     }
 
-    @Test func avatarHoverAsksOnceAfterAPause() async throws {
+    @Test func holdingAnAvatarAsksAfterAPauseAndRestingDoesNot() async throws {
         let b = SampleBrowser()
         try await b.open("https://x.com/home", Sample.page([SamplePost()]))
         try await b.js("""
@@ -551,17 +551,18 @@ struct PageTests {
         document.body.addEventListener('mouseover', () => window.seen++);
         const avatar = document.querySelector('[data-testid=Tweet-User-Avatar]');
         avatar.insertAdjacentHTML('beforeend', '<a href="/sample_user_2"><i>絵</i></a>');
-        window.over = e => e.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-        window.over(avatar.querySelector('i'));
+        window.send = (type, e = avatar.querySelector('i')) => e.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+        window.send('mouseover');
         """)
         let asked = { b.messages.filter { if case .peek(let name?, _) = $0 { name == "sample_user_2" } else { false } }.count }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(800))
         #expect(asked() == 0)
-        try await Task.sleep(for: .milliseconds(600))
+        // X に届くので、X のプロフィールの札が出る
+        #expect(try await b.js("return window.seen") as? Int == 1)
+        try await b.js("window.send('mousedown')")
+        try await Task.sleep(for: .milliseconds(800))
         #expect(asked() == 1)
-        // X には届かないので、X の札は出ない
-        #expect(try await b.js("return window.seen") as? Int == 0)
-        try await b.js("window.over(document.querySelector('[data-testid=tweetText]'))")
+        try await b.js("window.send('mouseup'); window.send('mouseover', document.querySelector('[data-testid=tweetText]'))")
         try await b.settle()
         #expect(b.messages.last { if case .peek = $0 { true } else { false } } == .peek(name: nil, box: .zero))
     }
@@ -637,6 +638,8 @@ struct PageTests {
         return [from === 3000, veiled, !document.documentElement.hasAttribute('data-app-veil'), Math.max(...window.path) < innerHeight, scrollY === 0]
         """) as? [Bool]
         #expect(far == [true, true, true, true, true])
+        // 「視差効果を減らす」がオンなら、流さずに移る
+        #expect(try await b.js("window.still = true; scrollTo(0, 3000); await new Promise(r => setTimeout(r, 1200)); window.komado.refresh(); return scrollY") as? Double == 0)
     }
 
     @Test func peekMovesToAnotherPerson() async throws {
