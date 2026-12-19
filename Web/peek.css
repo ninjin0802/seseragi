@@ -1,0 +1,27 @@
+/* 最近の投稿の札（仕様 6.11）。peek.js が作った要素だけに当てる */
+[data-app-peek] {
+  position: fixed; z-index: 2147483647; inset: 0 0 auto; color-scheme: light; background: Canvas; color: CanvasText; cursor: default;
+  font: 13px/1.42 system-ui, "Hiragino Sans", sans-serif; --app-line: color-mix(in srgb, CanvasText 11%, transparent); --app-sub: color-mix(in srgb, CanvasText 55%, transparent);
+}
+/* 後ろの X のページは動かさない。動くと、見えない所で続きを読み込む */
+[data-app-ready] { overflow: hidden !important; overscroll-behavior: none !important }
+[data-app-ready] [data-app-peek] { max-height: 100%; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: thin }
+/* 組み立てる前も、後ろの X の画面は見せない */
+[data-app-peek]:empty { bottom: 0 }
+[data-app-dark] [data-app-peek] { color-scheme: dark }
+[data-app-peek] * { font: inherit !important; box-sizing: border-box }
+[data-app-who] { display: flex; align-items: center; gap: 7px; padding: 10px 12px 8px; white-space: nowrap }
+[data-app-who] img { width: 24px; height: 24px; border-radius: 7px }
+[data-app-title] { font-weight: 600 !important; overflow: hidden; text-overflow: ellipsis }
+[data-app-at] { color: var(--app-sub); overflow: hidden; text-overflow: ellipsis }
+[data-app-card] { position: relative; padding: 8px 12px 10px; border-top: 1px solid var(--app-line); cursor: pointer }
+[data-app-card]:hover { background: color-mix(in srgb, CanvasText 4%, transparent) }
+[data-app-when] { font-size: 11px !important; color: var(--app-sub) }
+[data-app-says] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap }
+[data-app-says] * { color: inherit !important }
+[data-app-says] > * { display: inline !important; overflow: visible !important }
+[data-app-says] a { color: AccentColor !important; text-decoration: none }
+[data-app-says] img { width: 1.1em; height: 1.1em; vertical-align: -.15em }
+[data-app-shots] { display: flex; gap: 4px; margin-top: 6px }
+[data-app-shots] img { flex: 1; min-width: 0; height: 84px; object-fit: cover; border-radius: 8px }
+[data-app-none] { padding: 6px 12px 14px; color: var(--app-sub) }

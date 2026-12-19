@@ -1,0 +1,373 @@
+/* main.js が付けた印（data-app-*）だけを使う。行の position・transform・top には触らない（仕様 7.2） */
+[data-app-on] {
+  color-scheme: light;
+  --app-line: color-mix(in srgb, CanvasText 11%, transparent);
+  --app-sub: color-mix(in srgb, CanvasText 55%, transparent);
+}
+[data-app-on][data-app-dark] { color-scheme: dark }
+[data-app-on] body { background-color: Canvas !important }
+
+[data-app-on] [data-app-hide] > * { display: none !important }
+[data-app-on] [data-app-hide] { min-height: 1px }
+[data-app-on] [data-app-slim] { min-height: 20px }
+[data-app-on] [data-app-slim]::before { content: "ミュートした投稿"; display: block; padding: 0 12px 0 54px; font: 11px/20px system-ui; color: var(--app-sub) }
+[data-app-on] [data-app-slim="ad"]::before { content: "広告" }
+[data-app-gone] { display: none !important }
+[data-app-peeking] [data-app-theirs] { visibility: hidden !important }
+[data-app-on] [data-app-upsell], [data-app-on] [data-app-aside] { display: none !important }
+[data-app-on="explore"] [data-app-column]:has([data-app-aside="search"])::after {
+  content: "探したい言葉を入れてください"; position: fixed; inset: 45% 0 auto; text-align: center; font: 13px/20px system-ui; color: var(--app-sub); pointer-events: none;
+}
+
+[data-app-on] [data-app-quiet] { opacity: 0 !important }
+
+/* 一覧のまわり */
+[data-app-on] [data-app-column] { border-color: transparent !important; background-color: transparent !important; transition: opacity .2s ease-in-out }
+[data-app-veil] [data-app-column] { opacity: 0 }
+/* 検索欄の箱は X が別の色で塗っているので、帯の色に揃える */
+[data-app-on] [data-app-bar] { background-color: Canvas !important; backdrop-filter: none !important }
+[data-app-on] [data-app-bar] :has(input) { background-color: transparent !important }
+
+/* X のタブ。中の空の箱が青い下線 */
+[data-app-on] [data-app-strip] { border-bottom: 1px solid var(--app-line) !important }
+[data-app-on] [data-app-strip] :has([data-app-tabs]) { height: auto !important; min-height: 0 !important }
+[data-app-on] [data-app-tabs] { height: 36px !important; min-height: 0 !important; box-sizing: border-box; padding: 0 10px !important; gap: 2px; align-items: center }
+[data-app-on] [data-app-tabs] > * { flex: 0 0 auto !important }
+[data-app-on] [data-app-tab] {
+  height: 24px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 10px !important; justify-content: center; border-radius: 99px !important;
+  background: none !important; transition: background-color .18s ease-out !important; cursor: default;
+}
+[data-app-on] [data-app-tab] * { height: auto !important; min-width: 0 !important; padding: 0 !important; font: 500 12px/24px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+/* プロフィールの「ポスト」は、並び順を開く小さな印が文字の後ろに付く */
+[data-app-on] [data-app-tab] span { white-space: nowrap }
+[data-app-on] [data-app-tab] svg { width: 10px !important; height: 10px !important; margin-left: 3px; vertical-align: -1px }
+[data-app-on] [data-app-tab] div:empty { display: none !important }
+[data-app-on] [data-app-tab]:hover { background-color: color-mix(in srgb, CanvasText 5%, transparent) !important }
+[data-app-on] [data-app-tab][aria-selected="true"] { background-color: color-mix(in srgb, CanvasText 9%, transparent) !important }
+[data-app-on] [data-app-tab][aria-selected="true"] * { font-weight: 600 !important; color: CanvasText !important }
+[data-app-on] [data-app-tab]:focus-visible { outline: 2px solid color-mix(in srgb, CanvasText 35%, transparent) !important; outline-offset: -2px }
+[data-app-on] :has(> [data-app-arrow]) { top: 0 !important; bottom: 0 !important; height: auto !important; margin: 0 5px !important; justify-content: center }
+[data-app-on] [data-app-arrow] { width: 22px !important; min-width: 0 !important; height: 22px !important; min-height: 0 !important; padding: 0 !important; background: Canvas !important; border-color: var(--app-line) !important }
+[data-app-on] [data-app-arrow] svg { width: 12px !important; height: 12px !important; color: var(--app-sub) !important }
+
+/* 検索欄 */
+[data-app-on] [data-app-bar] :has([data-app-find]) { height: auto !important; min-height: 0 !important }
+[data-app-on] [data-app-find] { height: 42px !important; min-height: 0 !important; padding: 0 12px !important; align-items: center !important; gap: 6px }
+[data-app-on] [data-app-slot], [data-app-on] [data-app-slot] > * { height: auto !important; min-height: 0 !important; padding: 0 !important; justify-content: center }
+[data-app-on] [data-app-field] { height: 28px !important; min-height: 0 !important; border: 0 !important; border-radius: 8px !important; overflow: hidden; transition: box-shadow .18s ease-out }
+[data-app-on] [data-app-bar] [data-app-field] { background-color: color-mix(in srgb, CanvasText 7%, transparent) !important }
+[data-app-on] [data-app-field]:focus-within { box-shadow: 0 0 0 1.5px color-mix(in srgb, CanvasText 28%, transparent) !important }
+[data-app-on] [data-app-field] :not(svg, svg *) { min-height: 0 !important; max-height: 28px; border-color: transparent !important; border-block-width: 0 !important }
+[data-app-on] [data-app-field] input { height: 28px !important; font: 400 13px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-app-on] [data-app-field] svg { color: var(--app-sub) !important; fill: var(--app-sub) !important }
+[data-app-on] [data-app-tail] { width: auto !important; min-width: 0 !important; min-height: 0 !important }
+[data-app-on] [data-app-tail] * { margin: 0 !important }
+[data-app-on] [data-app-tail] :is(button, a) { width: 24px !important; min-width: 0 !important; height: 24px !important; min-height: 0 !important; padding: 0 !important }
+[data-app-on] [data-app-tail] svg { width: 15px !important; height: 15px !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-pill] { display: none !important }
+/* X が線を引いている行（会話の途中には引かない）だけ、本文の左端からの線に変える */
+[data-app-on] [data-app-line] { border-image: linear-gradient(to right, transparent 54px, var(--app-line) 54px) 1 }
+
+/* 投稿 */
+[data-app-on] [data-app-post] { position: relative; padding: 8px 14px 9px 12px !important; background: none !important; isolation: isolate }
+[data-app-on] [data-app-post], [data-app-on] [data-app-post] * { font-family: system-ui, "Hiragino Sans", sans-serif !important }
+[data-app-on] [data-app-avatar] { zoom: .8 }
+[data-app-on] [data-app-avatar], [data-app-on] [data-app-avatar] * { border-radius: 10px !important; clip-path: none !important }
+[data-app-on] [data-app-top] { padding-top: 0 !important }
+[data-app-on] [data-app-bottom] { padding-bottom: 0 !important }
+[data-app-on] [data-app-text] { font-size: 13px !important; line-height: 1.42 !important; margin-top: 0 !important }
+[data-app-on] [data-app-context], [data-app-on] [data-app-context] * { font-size: 11px !important; line-height: 15px !important; font-weight: 500 !important }
+[data-app-on] [data-app-more], [data-app-on] [data-app-more] * { font-size: 13px !important; color: AccentColor !important }
+[data-app-on] [data-app-text] a { color: AccentColor !important }
+[data-app-on] [data-app-photos] { max-height: 240px; overflow: hidden; border-radius: 8px !important }
+[data-app-on] [data-app-round] { border-radius: 8px !important; border-color: var(--app-line) !important }
+
+/* 名前・ID・時刻を1行に。縮むのは名前と ID、時刻は右端 */
+[data-app-on] [data-app-name] { flex-direction: row !important; align-items: baseline; gap: 5px; width: 100% }
+[data-app-on] [data-app-name], [data-app-on] [data-app-name] * { font-size: 13px !important; line-height: 18px !important }
+[data-app-on] [data-app-name] > * { flex-shrink: 1; min-width: 0; margin: 0 }
+[data-app-on] [data-app-name] > :last-child { flex: 1 0 auto }
+[data-app-on] [data-app-grow] { flex: 1 1 auto !important; min-width: 0 }
+[data-app-on] [data-app-meta] { flex: 1; min-width: 0 }
+/* ID は余った幅だけ使う。長い名前でも時刻は欠けない */
+[data-app-on] [data-app-meta] > :first-child { flex: 1 1 0; width: 0; min-width: 0; container-type: inline-size }
+@container (max-width: 36px) { [data-app-on] [data-app-meta] > :first-child > * { visibility: hidden } }
+[data-app-on] [data-app-dot] { display: none !important }
+[data-app-on] [data-app-time] { margin-left: auto; padding-left: 8px; flex-shrink: 0 }
+[data-app-on] [data-app-time] * { font-size: 12px !important; font-variant-numeric: tabular-nums }
+
+/* 通知の行 */
+[data-app-on] [data-app-note] { padding: 8px 14px 9px 12px !important }
+[data-app-on] [data-app-note], [data-app-on] [data-app-note] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-on] [data-app-note] :has(> [data-app-tile]) { flex: 0 0 34px !important; align-items: center }
+[data-app-on] [data-app-note] svg { width: 14px !important; height: 14px !important }
+[data-app-on] [data-app-note] [data-app-tile] { width: 32px !important; height: 32px !important; padding: 8px; box-sizing: border-box; border-radius: 10px; background: color-mix(in srgb, currentColor 13%, transparent) }
+[data-app-on] [data-app-note] :has(> [data-app-faces]) { margin-bottom: 4px !important }
+[data-app-on] [data-app-faces] { zoom: .7 }
+[data-app-on] [data-app-faces] * { border-radius: 9px !important; clip-path: none !important }
+[data-app-on] [data-app-quoted], [data-app-on] [data-app-quoted] *, [data-app-on] [data-app-note] time { font-size: 12px !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-quoted] { margin-top: 2px }
+
+/* トレンドの行 */
+[data-app-on] [data-app-tap] { padding: 7px 14px 7px 12px !important }
+[data-app-on] [data-app-trend], [data-app-on] [data-app-trend] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-on] [data-app-trend]:has(> [data-app-melt]) { display: grid !important; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: baseline }
+[data-app-on] [data-app-trend][data-app-plain] { grid-template-columns: 0 minmax(0, 1fr) auto }
+[data-app-on] [data-app-melt] { display: contents !important }
+[data-app-on] [data-app-trend] > * { margin-top: 0 !important }
+[data-app-on] [data-app-rank] { grid-area: 1 / 1; padding-right: 10px; text-align: right; font-variant-numeric: tabular-nums }
+[data-app-on] [data-app-word] { grid-area: 1 / 2 }
+[data-app-on] [data-app-word] * { font-weight: 600 !important }
+[data-app-on] [data-app-kind] { grid-area: 2 / 2 }
+[data-app-on] [data-app-count] { grid-area: 1 / 3; padding-left: 10px }
+[data-app-on] :is([data-app-rank], [data-app-kind], [data-app-count]), [data-app-on] :is([data-app-rank], [data-app-kind], [data-app-count]) * { color: var(--app-sub) !important }
+[data-app-on] :is([data-app-kind], [data-app-count]) * { font-size: 11px !important; line-height: 15px !important; font-variant-numeric: tabular-nums }
+[data-app-on] [data-app-tools] { top: 0 !important; right: 0 !important; opacity: 0 }
+[data-app-on] [data-app-tools] svg { width: 16px !important; height: 16px !important }
+[data-app-on] [data-app-tap]:is(:hover, :focus-within) [data-app-tools] { opacity: 1; transition: opacity .15s }
+[data-app-on] [data-app-tap]:is(:hover, :focus-within) [data-app-count] { opacity: 0; transition: opacity .15s }
+[data-app-on] [data-app-heading] :is(h2, h2 *) { font: 600 12px/18px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-heading] h2 { padding: 8px 12px 4px !important }
+[data-app-on] [data-app-heading] :has(> h2) { padding: 0 !important }
+/* ニュース */
+[data-app-on] [data-app-news] { padding: 2px 0 !important }
+[data-app-on] [data-app-news] * { font-size: 11px !important; line-height: 15px !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-news] [data-app-word] { margin-bottom: 3px !important }
+[data-app-on] [data-app-news] [data-app-word] * { font-size: 13px !important; line-height: 18px !important; color: CanvasText !important }
+/* 重なって並ぶ小さな顔ぶれ */
+[data-app-on] [data-app-mini] { zoom: .75 }
+[data-app-on] [data-app-mini] * { border-radius: 8px !important; clip-path: none !important }
+
+/* 小さなボタン。塗りつぶすのは「フォロー」だけ */
+[data-app-on] [data-app-chip] { width: auto !important; min-width: 26px !important; height: 26px !important; min-height: 0 !important; padding: 0 11px !important; border: 0 !important; border-radius: 99px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important }
+[data-app-on] [data-app-chip]:hover { background: color-mix(in srgb, CanvasText 12%, transparent) !important }
+[data-app-on] [data-app-chip]:has(svg) { padding: 0 6px !important }
+[data-app-on] [data-app-chip], [data-app-on] [data-app-chip] > * { display: flex !important; align-items: center !important; justify-content: center !important }
+[data-app-on] [data-app-chip] * { font: 600 12px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-app-on] [data-app-chip] svg { width: 14px !important; height: 14px !important }
+[data-app-on] [data-app-chip][data-app-solid], [data-app-on] [data-app-chip][data-app-solid]:hover { background: CanvasText !important }
+[data-app-on] [data-app-chip][data-app-solid] * { color: Canvas !important }
+
+/* 人の行とリストの行。線は投稿と同じく、文字の左端から */
+[data-app-on] :is([data-app-person], [data-app-album]) { padding: 8px 14px 9px 12px !important; background: linear-gradient(var(--app-line) 0 0) 54px 100% / 100% 1px no-repeat !important }
+[data-app-on] :is([data-app-person], [data-app-album]):hover { background-color: color-mix(in srgb, CanvasText 3%, transparent) !important }
+[data-app-on] :is([data-app-person], [data-app-album]) :not([data-app-chip], [data-app-chip] *) { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-on] :is([data-app-person], [data-app-album]) svg { width: 14px; height: 14px }
+[data-app-on] [data-app-album] > * > * > :first-child > * { zoom: .75; margin-right: 10px !important }
+[data-app-on] [data-app-album] > * > * > :first-child { width: 44px }
+
+[data-app-on] [data-app-badge][data-app-badge][data-app-badge] { padding: 0 6px !important; border-radius: 99px !important; background: color-mix(in srgb, CanvasText 6%, transparent) !important }
+[data-app-on] [data-app-badge][data-app-badge][data-app-badge] * { font-size: 10px !important; line-height: 16px !important; color: var(--app-sub) !important }
+
+/* 投稿の詳細 */
+[data-app-on] [data-app-opened] [data-app-text] { font-size: 14px !important; line-height: 1.5 !important }
+[data-app-on] [data-app-stamp] { margin: 10px 0 8px !important }
+[data-app-on] [data-app-stamp] * { font: 400 12px/16px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-verbs] { height: 34px !important; min-height: 0 !important; padding: 0 10px !important; align-items: center; border: 0 !important; border-radius: 9px; background: color-mix(in srgb, CanvasText 4%, transparent) }
+[data-app-on] [data-app-verbs] :is(button, div) { min-height: 0 !important }
+[data-app-on] [data-app-verbs] button { height: 34px !important }
+[data-app-on] [data-app-verbs] svg { width: 16px !important; height: 16px !important }
+[data-app-on] [data-app-verbs] * { font-size: 12px !important }
+[data-app-on] [data-app-sorts] { margin: 8px 0 0 !important }
+[data-app-on] [data-app-sorts] * { font: 500 11px/15px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-sorts] svg { width: 11px !important; height: 11px !important; vertical-align: -1px }
+
+/* 写真の一覧 */
+[data-app-on] [data-app-cell] { padding: 2px !important }
+[data-app-on] [data-app-cell] a { border-radius: 8px !important; overflow: hidden }
+
+/* アイコンに乗せたときの人物の札 */
+[data-app-on] [data-app-vcard] {
+  background: color-mix(in srgb, Canvas 94%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 14px !important;
+  box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 8px 24px rgb(0 0 0 / .2) !important;
+}
+[data-app-on] [data-app-vcard] > * > * { padding: 12px !important }
+[data-app-on] [data-app-vcard] > * > * > * { margin-top: 8px !important }
+[data-app-on] [data-app-vcard] > * > * > :first-child { margin-top: 0 !important }
+[data-app-on] [data-app-vcard] :not([data-app-chip] *, [data-app-chip]) { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px; line-height: 18px }
+[data-app-on] [data-app-vcard] [data-app-portrait] { zoom: .75 }
+[data-app-on] [data-app-vcard] svg { width: 14px !important; height: 14px !important }
+
+/* プロフィールの編集。欄の並びは X のまま、面と文字だけ */
+[data-app-on] [data-app-editor] label { border: 0 !important; border-radius: 10px !important; background: color-mix(in srgb, CanvasText 5%, transparent) !important }
+[data-app-on] [data-app-editor] label:focus-within { box-shadow: 0 0 0 1.5px color-mix(in srgb, CanvasText 28%, transparent) !important }
+[data-app-on] [data-app-editor], [data-app-on] [data-app-editor] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important }
+[data-app-on] [data-app-editor] label > * > :first-child * { font-size: 11px !important; color: var(--app-sub) !important }
+[data-app-on] [data-app-editor] h2 * { font-weight: 600 !important }
+
+/* X の知らせと、読み込み中の印 */
+[data-app-on] [data-app-toast], [data-app-on] [data-app-toast] > * { border-radius: 99px !important }
+[data-app-on] [data-app-toast] { background: color-mix(in srgb, Canvas 86%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 4px 16px rgb(0 0 0 / .18) !important }
+[data-app-on] [data-app-toast] * { font: 500 12px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-app-on] [data-app-spin] circle { stroke: var(--app-sub) !important }
+
+/* プロフィールの上の部分。ボタンは背景の絵の右下に重ねる */
+[data-app-on] [data-app-cover] { height: 104px !important; margin: 10px 12px 0 !important; border-radius: 12px; overflow: hidden; justify-content: center }
+[data-app-on] [data-app-about] { display: grid !important; grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; row-gap: 8px; margin: 0 0 8px !important; padding: 0 14px 0 12px !important }
+[data-app-on] [data-app-about], [data-app-on] [data-app-about] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-on] [data-app-about] > * { grid-column: 1 / -1; margin: 0 !important }
+[data-app-on] [data-app-about] svg { width: 14px !important; height: 14px !important; vertical-align: -2px }
+[data-app-on] [data-app-about] [data-app-portrait] { grid-area: 1 / 1; width: 68px !important; min-width: 0 !important; margin: -22px 0 0 8px !important }
+[data-app-on] [data-app-portrait] * { border-radius: 16px !important; clip-path: none !important }
+[data-app-on] [data-app-about] > [data-app-title] { grid-area: 1 / 2; align-self: end; margin: 6px 0 0 8px !important }
+[data-app-on] [data-app-title] * { margin-top: 0 !important; font-size: 12px !important; line-height: 16px !important }
+[data-app-on] [data-app-title] [data-app-myname] * { font-size: 17px !important; line-height: 22px !important; font-weight: 700 !important }
+[data-app-on] [data-app-deeds] { position: absolute !important; right: 20px; top: -36px; gap: 6px }
+[data-app-on] [data-app-deeds] :is(a, button) { min-width: 28px !important; height: 28px !important; min-height: 0 !important; margin: 0 !important; padding: 0 12px !important; border: 0 !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 18%, transparent), 0 1px 4px rgb(0 0 0 / .18) }
+[data-app-on] [data-app-deeds] :is(a, button):has(svg) { padding: 0 7px !important }
+[data-app-on] [data-app-deeds] :is(a, button), [data-app-on] [data-app-deeds] :is(a, button) > * { display: flex !important; align-items: center !important; justify-content: center !important }
+[data-app-on] [data-app-deeds] :is(a, button):not([data-app-solid]) { background: color-mix(in srgb, Canvas 78%, transparent) !important; backdrop-filter: blur(16px) saturate(1.8) }
+[data-app-on] [data-app-deeds] :is(a, button):not([data-app-solid]) * { color: CanvasText !important }
+[data-app-on] [data-app-deeds] * { margin: 0 !important; font-size: 12px !important; font-weight: 600 !important }
+[data-app-on] [data-app-stats] { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px }
+[data-app-on] [data-app-stats] > * { margin: 0 !important }
+[data-app-on] [data-app-stats] a { display: flex !important; align-items: baseline; gap: 5px; padding: 7px 11px; border-radius: 9px; background: color-mix(in srgb, CanvasText 5%, transparent); text-decoration: none !important }
+[data-app-on] [data-app-stats] a:hover { background: color-mix(in srgb, CanvasText 9%, transparent) }
+[data-app-on] [data-app-stats] a > :first-child, [data-app-on] [data-app-stats] a > :first-child * { font-size: 15px !important; font-weight: 700 !important; font-variant-numeric: tabular-nums }
+[data-app-on] [data-app-stats] a > :last-child, [data-app-on] [data-app-stats] a > :last-child * { font-size: 11px !important; color: var(--app-sub) !important }
+
+[data-app-on] [data-app-about] a > svg:last-child:not(:first-child) { display: none }
+
+/* 選んだ投稿 */
+[data-app-on] [data-app-post]:is(:focus, :focus-within) { outline: none; box-shadow: none }
+[data-app-on] [data-app-post]:not([data-app-opened]):is(:focus, :focus-within)::before {
+  content: ""; position: absolute; inset: 2px 6px; z-index: -1; border-radius: 10px; background: color-mix(in srgb, AccentColor 16%, transparent);
+}
+
+/* X の箱はどれも位置の基準になるので、ボタンの列から投稿までの間だけ外す */
+[data-app-on] [data-app-between] { position: static !important }
+[data-app-on] [data-app-actions] {
+  position: absolute; top: 5px; right: 10px; width: auto; max-width: none; margin: 0; padding: 2px 8px; gap: 12px;
+  background: color-mix(in srgb, Canvas 78%, transparent); backdrop-filter: blur(16px) saturate(1.8); border-radius: 99px; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 2px 8px rgb(0 0 0 / .18);
+  opacity: 0; pointer-events: none;
+}
+[data-app-on] [data-app-post]:is(:focus, :focus-within) [data-app-actions] { opacity: 1; pointer-events: auto }
+
+/* X のメニュー。置き場所は main.js が決める */
+[data-app-on] [data-app-popup] {
+  width: max-content !important; min-width: 120px !important; max-width: 280px !important; padding: 5px !important; box-sizing: border-box;
+  background: color-mix(in srgb, Canvas 82%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
+  box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 8px 24px rgb(0 0 0 / .2) !important;
+}
+[data-app-on] [data-app-below] { position: fixed !important; inset: var(--app-edge) var(--app-right) auto var(--app-left) !important }
+[data-app-on] [data-app-above] { position: fixed !important; inset: auto var(--app-right) var(--app-edge) var(--app-left) !important }
+[data-app-on] [data-app-choice] { min-height: 0 !important; padding: 5px 10px !important; border-radius: 7px !important; background: none !important; cursor: default !important }
+[data-app-on] [data-app-choice], [data-app-on] [data-app-choice] * { font: 400 13px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-app-on] [data-app-choice] > :has(svg):not(:has(span)) { display: none !important }
+[data-app-on] [data-app-choice]:is(:hover, :focus-visible) { background: AccentColor !important; outline: none !important }
+[data-app-on] [data-app-choice]:is(:hover, :focus-visible) * { color: AccentColorText !important }
+
+/* 検索の候補 */
+[data-app-on] [data-app-pick] {
+  margin-top: 5px !important; padding: 5px !important; background: color-mix(in srgb, Canvas 88%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
+  box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 8px 24px rgb(0 0 0 / .2) !important;
+}
+[data-app-on] [data-app-options], [data-app-on] [data-app-options] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important; border-color: transparent !important }
+[data-app-on] [data-app-options] :is(button, a, [data-app-caption]) { padding: 5px 10px !important; border-radius: 7px !important }
+[data-app-on] [data-app-options] > :not([data-app-caption]):hover { background: color-mix(in srgb, CanvasText 7%, transparent); border-radius: 7px }
+[data-app-on] [data-app-options] button:hover { background-color: transparent !important }
+[data-app-on] [data-app-options] svg { width: 14px !important; height: 14px !important }
+[data-app-on] [data-app-options] button button { width: 22px !important; min-width: 0 !important; height: 22px !important; min-height: 0 !important; padding: 0 !important; align-self: center }
+[data-app-on] [data-app-options] button button *, [data-app-on] [data-app-caption] * { color: var(--app-sub) !important }
+[data-app-on] [data-app-options] [data-app-caption], [data-app-on] [data-app-options] [data-app-caption] * { font-size: 11px !important; line-height: 15px !important; font-weight: 500 !important }
+[data-app-on] [data-app-options] [data-app-caption] button { height: 15px !important; min-height: 0 !important; padding: 0 !important }
+
+/* 「…」は右クリックで開く。X は置かれた場所にメニューを出すので、押した場所へ動かす */
+[data-app-on] [data-app-caret] { position: absolute !important; top: 0; right: 0; opacity: 0; pointer-events: none }
+[data-app-on] [data-app-caret]:focus-visible { opacity: 1 }
+[data-app-on] [data-app-menu] [data-app-caret] { transform: translate(var(--app-x), var(--app-y)) }
+
+/* ==== 新しい版の X（2026-12-20 から）。印は modern.js が付ける（仕様 8.4） ==== */
+[data-app-now][data-app-on] [data-app-post] { padding: 8px 14px 9px 12px !important; border: 0 !important; border-radius: 0 !important }
+[data-app-now][data-app-on] [data-app-post]:not([data-app-opened])::after { content: ""; position: absolute; left: 54px; right: 0; bottom: 0; height: 1px; background: var(--app-line); pointer-events: none }
+[data-app-now][data-app-on] [data-app-spot], [data-app-now][data-app-on] [data-app-spot] > * { width: 32px !important; height: 32px !important }
+[data-app-now][data-app-on] [data-app-post]:not([data-app-opened]) > article > div { gap: 10px !important }
+[data-app-now][data-app-on] [data-app-post]:not([data-app-opened]) > article > div > div { gap: 6px !important }
+[data-app-now][data-app-on] [data-app-who] { margin-left: -42px !important; gap: 10px !important; flex: 1 1 auto }
+[data-app-now][data-app-on] :is([data-app-who], [data-app-note], [data-app-person2]) :is(div:has(> img), img) { border-radius: 10px !important; clip-path: none !important }
+[data-app-now][data-app-on] [data-app-face2], [data-app-now][data-app-on] [data-app-face2] :is(a, div, img) { width: 32px !important; height: 32px !important }
+/* 名前・ID・時刻を 1 行に。時刻は右端 */
+[data-app-now][data-app-on] [data-app-title-row] { gap: 6px !important; min-height: 18px; align-items: center !important }
+[data-app-now][data-app-on] [data-app-lead] { flex: 1 1 auto !important; align-items: center !important; height: 18px }
+[data-app-now][data-app-on] [data-app-lead] > span { margin-left: auto !important; padding-left: 6px; align-self: center }
+[data-app-now][data-app-on] [data-app-lead] > span::before { display: none !important }
+[data-app-now][data-app-on] [data-app-who] { margin-bottom: -14px !important }
+[data-app-now][data-app-on] [data-app-by], [data-app-now][data-app-on] [data-app-by] * { font-size: 13px !important; line-height: 18px !important }
+[data-app-now][data-app-on] [data-app-by] svg, [data-app-now][data-app-on] [data-app-by] img { width: 14px !important; height: 14px !important }
+[data-app-now][data-app-on] [data-app-time], [data-app-now][data-app-on] [data-app-time] * { margin: 0 !important; padding: 0 !important; font-size: 12px !important; line-height: 18px !important; color: var(--app-sub) !important; font-variant-numeric: tabular-nums }
+[data-app-now][data-app-on] [data-app-caret-box] { margin: 0 !important; width: 0 !important; position: static !important }
+[data-app-now][data-app-on] [data-app-post] :not([data-app-opened] *) [data-app-text], [data-app-now][data-app-on] [data-app-text] * { font-size: 13px !important; line-height: 1.42 !important }
+[data-app-now][data-app-on] [data-app-opened] [data-app-text] * { font-size: 14px !important; line-height: 1.5 !important }
+[data-app-now][data-app-on] :has(> [data-app-text]) { line-height: 1.42 !important; font-size: 13px !important }
+[data-app-now][data-app-on] [data-app-text] a { color: AccentColor !important }
+[data-app-now][data-app-on] [data-app-round], [data-app-now][data-app-on] [data-app-round] * { font-size: 12px !important; line-height: 17px !important }
+[data-app-now][data-app-on] [data-app-media] > * { border-radius: 8px; overflow: hidden }
+[data-app-now][data-app-on] [data-app-media]:not([data-app-opened] *)[data-app-photos] { max-height: 240px; overflow: hidden; border-radius: 8px }
+/* タブ */
+[data-app-now][data-app-on] [data-app-tab] span { position: static !important; transform: none !important }
+[data-app-now][data-app-on] [data-app-strip] { height: auto !important; min-height: 0 !important }
+/* 検索欄 */
+[data-app-now][data-app-on] [data-app-toprow] { height: 42px !important; min-height: 0 !important; padding: 0 12px !important }
+[data-app-now][data-app-on] [data-app-field], [data-app-now][data-app-on] [data-app-field] * { max-height: 28px; min-height: 0 !important }
+[data-app-now][data-app-on] [data-app-ghost] { display: none !important }
+/* 通知 */
+[data-app-now][data-app-on] [data-app-note] { border: 0 !important; background: linear-gradient(var(--app-line) 0 0) 54px 100% / 100% 1px no-repeat !important }
+[data-app-now][data-app-on] [data-app-note] article > div { gap: 10px !important }
+[data-app-now][data-app-on] [data-app-note] article > div:has(> [data-app-tile]) { flex: none !important; align-self: auto }
+[data-app-now][data-app-on] [data-app-note] [data-app-tile] { flex: none !important; align-self: flex-start; margin: 0 !important }
+[data-app-now][data-app-on] [data-app-note] article img { border-radius: 9px !important }
+/* トレンドとニュース */
+[data-app-now][data-app-on] [data-app-tap] { border: 0 !important }
+[data-app-now][data-app-on] [data-app-body] { padding: 0 !important; align-items: flex-start }
+[data-app-now][data-app-on] [data-app-trend] { gap: 0 !important }
+[data-app-now][data-app-on] [data-app-trend][data-app-plain] { display: grid !important; align-items: baseline }
+[data-app-now][data-app-on] [data-app-kind]::before, [data-app-now][data-app-on] [data-app-rank]::after { display: none !important }
+[data-app-now][data-app-on] :is([data-app-kind], [data-app-count]) { font-size: 11px !important; line-height: 15px !important }
+[data-app-now][data-app-on] [data-app-trend] [data-app-word] { font-size: 13px !important; line-height: 18px !important; font-weight: 600 !important }
+[data-app-now][data-app-on] [data-app-trend][data-app-news] [data-app-word] { color: CanvasText !important; margin-bottom: 3px !important }
+[data-app-now][data-app-on] [data-app-tools] { position: absolute !important; top: 4px !important; right: 8px !important; margin: 0 !important; width: 26px !important; height: 26px !important }
+[data-app-now][data-app-on] [data-app-headline], [data-app-now][data-app-on] [data-app-headline] * { font: 600 12px/18px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+[data-app-now][data-app-on] [data-app-headline] { padding: 8px 12px 4px !important; margin: 0 !important }
+/* 人物とリストの行 */
+[data-app-now][data-app-on] :is([data-app-person2], [data-app-shelf]) { padding: 8px 14px 9px 12px !important; border: 0 !important; background: linear-gradient(var(--app-line) 0 0) 54px 100% / 100% 1px no-repeat !important }
+[data-app-now][data-app-on] :is([data-app-person2], [data-app-shelf]) :not([data-app-chip], [data-app-chip] *) { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-now][data-app-on] [data-app-person2] > div { gap: 10px !important }
+[data-app-now][data-app-on] [data-app-person2] [data-app-face2] { width: 32px !important; height: 32px !important; flex: none }
+[data-app-now][data-app-on] [data-app-chip] { margin: 0 !important; box-shadow: none !important }
+[data-app-now][data-app-on] :has(> [data-app-chip]) { display: flex !important; align-items: center; gap: 4px }
+[data-app-now][data-app-on] [data-app-shelf] > div { gap: 10px !important; align-items: center }
+[data-app-now][data-app-on] [data-app-shelf] > div > :first-child, [data-app-now][data-app-on] [data-app-shelf] > div > :first-child :is(div, img) { width: 32px !important; height: 32px !important; border-radius: 10px !important }
+/* 投稿の詳細 */
+[data-app-now][data-app-on] [data-app-opened] [data-app-who], [data-app-now][data-app-on] [data-app-opened] [data-app-who] * { font-size: 13px !important; line-height: 17px !important }
+[data-app-now][data-app-on] [data-app-stamp] { display: flex; align-items: center }
+/* プロフィール */
+[data-app-now][data-app-on] [data-app-cover] { display: block; width: auto !important; aspect-ratio: auto !important }
+[data-app-now][data-app-on] [data-app-cover] :is(div, img) { height: 104px !important; object-fit: cover }
+[data-app-now][data-app-on] [data-app-info] { position: relative; padding: 0 14px 8px 12px !important; gap: 8px !important }
+[data-app-now][data-app-on] [data-app-info], [data-app-now][data-app-on] [data-app-info] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-now][data-app-on] [data-app-info] svg { width: 14px !important; height: 14px !important }
+[data-app-now][data-app-on] [data-app-info] > * { margin: 0 !important }
+[data-app-now][data-app-on] [data-app-info] > :first-child { gap: 0 !important }
+[data-app-now][data-app-on] [data-app-deeds2] { position: static !important; display: flex; gap: 6px !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important }
+[data-app-now][data-app-on] [data-app-deed] { position: relative; top: -36px; z-index: 2; min-width: 28px !important; height: 28px !important; min-height: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 99px !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 18%, transparent), 0 1px 4px rgb(0 0 0 / .18) !important }
+[data-app-now][data-app-on] [data-app-deed]:has(svg) { width: 28px !important; padding: 0 7px !important }
+[data-app-now][data-app-on] [data-app-deed] { background: color-mix(in srgb, Canvas 82%, transparent) !important; backdrop-filter: blur(16px) saturate(1.8) }
+[data-app-now][data-app-on] [data-app-deed] * { font-size: 12px !important; font-weight: 600 !important }
+[data-app-now][data-app-on] [data-app-face3] { left: 20px !important; top: -22px !important; width: 68px !important; height: 68px !important; min-width: 0 !important; min-height: 0 !important; border-radius: 18px !important; overflow: hidden; background: Canvas !important; padding: 3px !important; box-sizing: border-box }
+[data-app-now][data-app-on] [data-app-face3] :is(div, img) { width: 100% !important; height: 100% !important; border-radius: 15px !important; clip-path: none !important }
+[data-app-now][data-app-on] [data-app-names] { margin: 6px 0 0 86px !important; min-height: 42px; align-items: flex-start !important; justify-content: center !important; text-align: left }
+[data-app-now][data-app-on] [data-app-names] :is(h1, h1 *) { font-size: 17px !important; line-height: 22px !important; font-weight: 700 !important }
+[data-app-now][data-app-on] [data-app-stats2] { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important }
+[data-app-now][data-app-on] [data-app-stats2] > * { padding: 7px 11px; border-radius: 9px; background: color-mix(in srgb, CanvasText 5%, transparent); text-decoration: none !important }
+[data-app-now][data-app-on] [data-app-stats2] > *:hover { background: color-mix(in srgb, CanvasText 9%, transparent) }
+[data-app-now][data-app-on] [data-app-stats2] span:first-child { font-size: 15px !important; font-weight: 700 !important; font-variant-numeric: tabular-nums }
+[data-app-now][data-app-on] [data-app-stats2] span:last-child { font-size: 11px !important; color: var(--app-sub) !important }
+[data-app-now][data-app-on] [data-app-stick] { top: 0 !important }
+[data-app-now][data-app-on] [data-app-info] { z-index: 1 }
+[data-app-now][data-app-on] [data-app-cover] :is(div, img) { width: 100% !important; max-width: none !important }
+[data-app-now][data-app-on] [data-app-news] img { border-radius: 6px !important }
+[data-app-now][data-app-on] [data-app-news] > :not([data-app-word]), [data-app-now][data-app-on] [data-app-news] > :not([data-app-word]) * { font-size: 11px !important; color: var(--app-sub) !important }
+[data-app-now][data-app-on] [data-app-names] * { text-align: left !important }
+[data-app-now][data-app-on] [data-app-talk] { padding: 0 14px 8px 12px !important; gap: 6px !important }
+[data-app-now][data-app-on] [data-app-talk] > * { flex: 1 1 0; justify-content: center }
+[data-app-now][data-app-on] [data-app-talk] [data-app-chip] { width: 100% !important; height: 28px !important }
