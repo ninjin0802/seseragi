@@ -1,0 +1,498 @@
+// 新しい版の X に差し込むスクリプトのテスト（仕様 8.4・14.1）。1 つのテストで 1 つの動きだけを見る
+import Foundation
+import Testing
+@testable import Komado
+
+@Suite(.serialized)
+struct NewPageTests {
+    private func ready(_ path: String, _ html: String, _ change: [String: Any] = [:]) async throws -> SampleBrowser {
+        let b = SampleBrowser()
+        b.config.merge(change) { $1 }
+        try await b.open("https://x.com" + path, html)
+        return b
+    }
+    private func mute(_ word: String) -> [String: Any] { ["mutes": [["id": "m", "kind": "word", "pattern": word, "expiresAt": NSNull()] as [String: Any]]] }
+    private let post = "/sample_user_1/status/1000000000000000001"
+
+    // MARK: 見分けと、外枠
+
+    @Test func homeTellsTheAppWhatItShows() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0), New.ad(1)]))
+        #expect(b.refused == 0)
+        #expect(b.messages.contains(.route(.home, listID: nil)))
+        #expect(b.messages.contains(.home(.forYou, names: ["おすすめ", "フォロー中", "作り物の題"], index: 0)))
+        #expect(b.messages.contains(.theme(dark: true)))
+        #expect(b.messages.contains(.stats(ads: 1, mutes: 0)))
+        #expect(b.messages.contains(.shown))
+    }
+
+    @Test func lightPageIsLight() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light"))
+        #expect(b.messages.contains(.theme(dark: false)))
+        #expect(try await b.count("[data-app-dark]") == 0)
+    }
+
+    /// 「新しいポスト」の札に並ぶ、ほかの人の顔と取り違えない
+    @Test func ownNameComesFromTheAccountButton() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect(b.messages.filter { if case .selfLinks = $0 { true } else { false } } == [.selfLinks(profile: "/sample_user_9")])
+    }
+
+    @Test func bottomMenuGoesOnlyWhenTheOwnNameIsKnown() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], top: "<button>作り物</button>"))
+        #expect(try await b.count("#bottom[data-app-gone]") == 0)
+        b.config["ownName"] = "sample_user_9"
+        try await b.js("window.komado.setConfig(c)", ["c": b.config])
+        #expect(try await b.js("return document.querySelector('#bottom').offsetHeight") as? Int == 0)
+    }
+
+    @Test func homeHidesTheBarsOfX() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect(try await b.marked("gone").sorted() == ["bottom", "chrome", "tabs"])
+    }
+
+    @Test func notificationsKeepTheTabs() async throws {
+        let b = try await ready("/notifications", New.page([New.notice(1)]))
+        #expect(try await b.count("#tabs[data-app-gone]") == 0)
+        #expect(try await b.count("#tabs [data-app-tab]") == 3)
+    }
+
+    @Test func tabsLoseTheDoubledLetters() async throws {
+        let b = try await ready("/notifications", New.page([New.notice(1)]))
+        #expect(try await b.count("[data-app-tab] span[aria-hidden][data-app-ghost]") == 3)
+        #expect(try await b.count("[data-tab-underline][data-app-ghost]") == 1)
+    }
+
+    @Test(arguments: ["/settings/account", "/i/chat", "/login", "/i/flow/login"])
+    func leavesOtherPagesAlone(path: String) async throws {
+        let b = try await ready(path, New.page([New.tweet(0), New.ad(1)]))
+        #expect(try await b.count("[data-app-on], [data-app-post], [data-app-hide]") == 0)
+    }
+
+    @Test(arguments: ["/i/bookmarks", "/i/history"])
+    func savedPostsAreRebuiltToo(path: String) async throws {
+        let b = try await ready(path, New.page([New.tweet(0)]))
+        #expect(b.messages.contains(.route(.people, listID: nil)))
+        #expect(try await b.count("[data-app-post]") == 1)
+    }
+
+    /// 設定は一覧の上に重なる札なので、後ろの一覧は作り替えたまま
+    @Test func dialogKeepsTheListBehind() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("history.pushState(null, '', '/settings/account'); document.body.insertAdjacentHTML('beforeend', '<div role=dialog>設定</div>')")
+        try await b.settle()
+        #expect(try await b.js("return document.documentElement.dataset.appOn") as? String == "home")
+        #expect(try await b.count("[data-app-post]") == 1)
+    }
+
+    // MARK: 投稿
+
+    @Test func postPartsAreFound() async throws {
+        let b = try await ready("/home", New.page([New.row("tweet-1", New.post(0, social: true))]))
+        for name in ["post", "sheet", "spot", "who", "face2", "by", "lead", "title-row", "time", "caret", "caret-box", "text", "actions", "context"] {
+            #expect(try await b.count("[data-app-\(name)]") == 1, "\(name)")
+        }
+    }
+
+    @Test func postsGetShorter() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let packed = try #require(try await b.js("return document.querySelector('li').offsetHeight") as? Double)
+        try await b.js("window.komado.disable()")
+        #expect(try #require(try await b.js("return document.querySelector('li').offsetHeight") as? Double) >= packed * 1.5)
+    }
+
+    @Test func photosArePackedButVideosAreNot() async throws {
+        let photo = "<a href='\(post)/photo/1'><img></a>", video = "<video></video>"
+        let b = try await ready("/home", New.page([New.row("tweet-1", New.post(0, media: photo)), New.row("tweet-2", New.post(1, media: video))]))
+        #expect(try await b.marked("media").count == 2)
+        #expect(try await b.js("return [...document.querySelectorAll('[data-app-photos]')].map(e => e.id)") as? [String] == ["p0-attachments"])
+    }
+
+    @Test func laterPostsAreDressedToo() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.querySelector('#list').insertAdjacentHTML('beforeend', html)", ["html": New.tweet(1) + New.ad(2)])
+        try await b.settle()
+        #expect(try await b.count("[data-app-post]") == 3)
+        #expect(try await b.hiddenKeys() == ["promoted-tweet"])
+    }
+
+    @Test func openedPostIsNotPacked() async throws {
+        let b = try await ready(post, New.page([New.opened(0), New.tweet(1)]))
+        #expect(try await b.count("[data-app-opened]") == 1)
+        #expect(try await b.marked("verbs") == ["verbs"])
+        #expect(try await b.marked("stamp") == ["stamp"])
+        #expect(try await b.count("[data-app-actions]") == 1)
+        #expect(try await b.marked("gone").contains("要約"))
+    }
+
+    @Test func disableLeavesNothing() async throws {
+        let rows = [New.tweet(0), New.ad(1), New.person(2, "フォロー"), New.trend(1), New.notice(1)]
+        let b = try await ready("/notifications", New.page(rows))
+        try await b.js("window.komado.disable()")
+        #expect(try await b.js("return [...new Set([...document.querySelectorAll('*')].flatMap(e => [...e.attributes]).map(a => a.name).filter(n => n.startsWith('data-app-') && n !== 'data-app-frame'))]") as? [String] == [])
+        #expect(try await b.js("return document.adoptedStyleSheets.length") as? Int == 0)
+    }
+
+    // MARK: 隠すもの
+
+    @Test func adsAreHiddenOnlyWhenAsked() async throws {
+        let rows = New.page([New.tweet(0), New.ad(1)])
+        #expect(try await ready("/home", rows).hiddenKeys() == ["promoted-tweet"])
+        #expect(try await ready("/home", rows, ["hideAds": false]).hiddenKeys() == [])
+    }
+
+    @Test func promotedTrendIsAnAd() async throws {
+        let b = try await ready("/explore", New.page([New.trend(1), New.row("trend-2", "<div role=link data-href='/search?q=b'><svg data-icon=icon-promoted-fill></svg></div>")]), ["place": "trends"])
+        #expect(try await b.hiddenKeys() == ["trend"])
+    }
+
+    @Test func suggestionsAreHiddenOnlyWhenAsked() async throws {
+        let rows = New.page([New.tweet(0), New.row("who-to-follow-1", "おすすめ"), New.row("list-to-follow-module-1", "リスト")])
+        #expect(try await ready("/home", rows).hiddenKeys() == ["who-to-follow", "list-to-follow-module"])
+        #expect(try await ready("/home", rows, ["hideSuggestions": false]).hiddenKeys() == [])
+    }
+
+    @Test func mutedPostsAreHidden() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0), New.tweet(1, "ネタバレの話")]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == ["tweet"])
+        #expect(b.messages.contains(.stats(ads: 0, mutes: 1)))
+    }
+
+    @Test func mutedWordInAQuoteHidesThePost() async throws {
+        let quote = "<div data-slot=embedded-tweet-frame><div dir=auto>ネタバレの話</div></div>"
+        let b = try await ready("/home", New.page([New.row("tweet-1", New.post(0, quote: quote))]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == ["tweet"])
+    }
+
+    /// 会話は 1 行にいくつも入る。一部だけなら、その投稿だけを消す
+    @Test func mutedReplyLeavesTheRestOfTheConversation() async throws {
+        let b = try await ready("/home", New.page([New.row("conversationthread-1", New.post(0) + New.post(1, "ネタバレの話"))]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == [])
+        #expect(try await b.js("return [...document.querySelectorAll('[role=article]')].map(e => e.offsetHeight > 0)") as? [Bool] == [true, false])
+    }
+
+    @Test func wholeMutedConversationIsHidden() async throws {
+        let b = try await ready("/home", New.page([New.row("conversationthread-1", New.post(0, "ネタバレ1") + New.post(1, "ネタバレ2"))]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == ["conversationthread"])
+    }
+
+    @Test func openedPostIsNeverMuted() async throws {
+        let b = try await ready(post, New.page([New.opened(0, "ネタバレの話"), New.tweet(1, "ネタバレの返信")]), mute("ネタバレ"))
+        #expect(try await b.js("return [...document.querySelectorAll('li')].map(e => e.hasAttribute('data-app-hide'))") as? [Bool] == [false, true])
+    }
+
+    @Test func profilesAreNotMuted() async throws {
+        let b = try await ready("/sample_user_1", New.page([New.tweet(0, "ネタバレの話")]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == [])
+    }
+
+    @Test func removingAMuteBringsThePostBack() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0, "ネタバレの話")]), mute("ネタバレ"))
+        #expect(try await b.hiddenKeys() == ["tweet"])
+        b.config["mutes"] = [Any]()
+        try await b.js("window.komado.setConfig(c)", ["c": b.config])
+        #expect(try await b.hiddenKeys() == [])
+    }
+
+    // MARK: ほかの画面
+
+    @Test func noticesAreRebuilt() async throws {
+        let b = try await ready("/notifications", New.page([New.notice(1)]))
+        for name in ["note", "tile", "faces"] { #expect(try await b.count("[data-app-\(name)]") == 1, "\(name)") }
+    }
+
+    @Test func rankedTrendsAreRebuilt() async throws {
+        let b = try await ready("/explore", New.page([New.trend(1), New.trend(2)]), ["place": "trends"])
+        #expect(try await b.marked("rank") == ["1", "2"])
+        #expect(try await b.marked("word") == ["作り物の話題1", "作り物の話題2"])
+        #expect(try await b.marked("count") == ["1,234件", "1,234件"])
+    }
+
+    @Test(arguments: [("search", false, true), ("trends", true, false)])
+    func searchAndTrendsShowDifferentParts(place: String, field: Bool, tabs: Bool) async throws {
+        let top = "<button><img alt='@sample_user_9'></button><form role=search><input></form>"
+        let b = try await ready("/explore", New.page([New.trend(1)], top: top), ["place": place])
+        #expect(try await b.js("return !document.querySelector('input').offsetHeight") as? Bool == field)
+        #expect(try await b.js("return !document.querySelector('[role=tab]').offsetHeight") as? Bool == tabs)
+    }
+
+    @Test func followButtonsAreSolidOnlyBeforeFollowing() async throws {
+        let b = try await ready("/sample_user_1/following", New.page([New.person(2, "フォロー"), New.person(3, "フォロー中"), New.person(4, "フォローバック")]))
+        #expect(try await b.js("return [...document.querySelectorAll('li button')].map(e => e.hasAttribute('data-app-solid'))") as? [Bool] == [true, false, true])
+        #expect(try await b.count("li [data-app-ghost]") == 3)
+    }
+
+    @Test(arguments: [("following", false), ("followers", true)])
+    func followsYouBadgeIsNotRepeatedAmongFollowers(tab: String, gone: Bool) async throws {
+        let b = try await ready("/sample_user_1/" + tab, New.page([New.person(2, "フォロー", badge: true)]))
+        #expect(try await b.js("return document.querySelector('.badge').offsetHeight === 0") as? Bool == gone)
+    }
+
+    @Test func profileHeadIsRebuilt() async throws {
+        let b = try await ready("/sample_user_1", New.page([New.tweet(0)], before: New.profile))
+        for (name, id) in [("cover", "cover"), ("info", "info"), ("face3", "portrait"), ("deeds2", "deeds"), ("names", "names"), ("stats2", "stats"), ("talk", "talk")] {
+            #expect(try await b.marked(name) == [id])
+        }
+        #expect(try await b.marked("deed") == ["編集"])
+        #expect(try await b.js("return document.querySelector('#names a').offsetHeight") as? Int == 0)
+    }
+
+    // MARK: 押したときの動き
+
+    private let press = """
+    window.hits ??= (document.querySelector('#list').addEventListener('click', e => { e.preventDefault(); window.hits++; }), 0);
+    const e = document.querySelectorAll(s)[i], o = { bubbles: true, cancelable: true, button: 0 };
+    e.dispatchEvent(new MouseEvent('mousedown', o)); e.dispatchEvent(new MouseEvent('click', o));
+    return [window.hits, [...document.querySelectorAll('[role=article]')].indexOf(document.activeElement)]
+    """
+
+    /// 投稿の全面に X のリンクがかぶせてある
+    @Test func firstClickSelectsSecondOpens() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0), New.tweet(1)]))
+        func click(_ i: Int) async throws -> [Int]? { try await b.js(press, ["s": "[data-app-sheet]", "i": i]) as? [Int] }
+        #expect(try await click(0) == [0, 0])
+        #expect(try await click(0) == [1, 0])
+        #expect(try await click(1) == [1, 1])
+    }
+
+    @Test(arguments: ["[data-engagement-action=like] button", "[id$='-author'] a", "[data-slot=xds-menu-trigger]"])
+    func buttonsAndLinksWorkAtOnce(selector: String) async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect((try await b.js(press, ["s": selector, "i": 0]) as? [Int])?.first == 1)
+    }
+
+    @Test func replyGoesToTheAppNotToX() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0), New.tweet(1)]))
+        #expect((try await b.js(press, ["s": "[data-engagement-action=reply] button", "i": 1]) as? [Int])?.first == 0)
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000002")))
+    }
+
+    private let quoting = "<div data-slot=embedded-tweet-frame><a href='/sample_user_5/status/1000000000000000099'>引用</a></div>"
+
+    /// 引用された投稿ではなく、開いている投稿へ返信する
+    @Test func replyToAnOpenedPostIgnoresTheQuote() async throws {
+        let html = New.opened(0).replacing("<div id=stamp>", with: quoting + "<div id=stamp>")
+        let b = try await ready(post, New.page([html]))
+        _ = try await b.js(press, ["s": "#verbs [data-engagement-action=reply] button", "i": 0])
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000001")))
+    }
+
+    @Test func replyInAListIgnoresTheQuote() async throws {
+        let b = try await ready("/home", New.page([New.row("tweet-1", New.post(0, quote: quoting))]))
+        _ = try await b.js(press, ["s": "[data-engagement-action=reply] button", "i": 0])
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000001")))
+    }
+
+    @Test func rightClickOpensTheMenuOfThePost() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let script = """
+        let opened = 0;
+        document.querySelector('[data-app-caret]').addEventListener('click', () => opened++);
+        const shown = !document.querySelector(s).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 99, clientY: 30 }));
+        return [shown, opened === 1]
+        """
+        #expect(try await b.js(script, ["s": "[id$='-text']"]) as? [Bool] == [true, true])
+        #expect(try await b.js(script, ["s": "[id$='-author'] a"]) as? [Bool] == [false, false])
+    }
+
+    @Test func picksATabByNumber() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("window.log = []; document.querySelectorAll('[role=tab]').forEach((e, i) => e.addEventListener('click', () => window.log.push(i)))")
+        #expect(try await b.js("return window.komado.selectTab(2)") as? Bool == true)
+        #expect(try await b.js("return window.komado.selectTab(0)") as? Bool == true) // もう選ばれている
+        #expect(try await b.js("return window.komado.selectTab(9)") as? Bool == false)
+        #expect(try await b.js("return window.log") as? [Int] == [2])
+    }
+
+    @Test func switchesToLatestWithOnePressEach() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("""
+        window.log = [];
+        document.querySelectorAll('[role=tab]').forEach(t => t.addEventListener('click', () => {
+          window.log.push(t.dataset.pinnedTimeline);
+          if (t.ariaSelected === 'true') document.body.insertAdjacentHTML('beforeend', '<div role=menu><div role=menuitemradio aria-checked=true>人気</div><div role=menuitemradio id=latest>最新</div></div>');
+          document.querySelectorAll('[role=tab]').forEach(o => o.ariaSelected = String(o === t));
+          document.querySelector('#latest')?.addEventListener('click', () => window.log.push('latest'));
+        }))
+        """)
+        #expect(try await b.js("return window.komado.selectHome('following', 'recent')") as? Bool == true)
+        #expect(try await b.js("return window.log") as? [String] == ["following", "following", "latest"])
+    }
+
+    @Test func listsAndProfileOpenWithoutTheMenuOfX() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect(try await b.js("return window.komado.openLists()") as? Bool == false) // 自分の名前がまだ分からない
+        b.config["ownName"] = "sample_user_9"
+        try await b.js("window.komado.setConfig(c)", ["c": b.config])
+        #expect(try await b.js("return await window.komado.openLists() && location.pathname") as? String == "/sample_user_9/lists")
+        #expect(try await b.js("return window.komado.navigate('profile') && location.pathname") as? String == "/sample_user_9")
+    }
+
+    // MARK: 自動更新
+
+    @Test func renewPassesThroughAnEmptyPageAndComesBack() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("""
+        const list = document.querySelector('#list'), rows = [...list.children];
+        window.went = []; window.before = history.length;
+        addEventListener('popstate', () => { window.went.push(location.pathname); list.replaceChildren(...location.pathname === '/home' ? rows : []); });
+        """)
+        #expect(try await b.js("return window.komado.renew()") as? Bool == true)
+        #expect(try await b.js("return window.went") as? [String] == ["/i/blank", "/home"])
+        #expect(try await b.js("return history.length - window.before") as? Int == 0)
+        try await b.settle()
+        #expect(b.messages.filter { if case .route = $0 { true } else { false } } == [.route(.home, listID: nil)])
+    }
+
+    /// 取り直して戻った直後は、見出しの帯だけが先に出て、タブと一覧はあとから入る
+    @Test(arguments: ["/notifications", "/sample_user_1/followers", "/sample_user_1"])
+    func listArrivingAfterTheBarIsNeverHidden(path: String) async throws {
+        let b = try await ready(path, New.page([New.notice(1)]))
+        try await b.js("""
+        const main = document.querySelector('main'), bar = '<div id=wrap><div id=head data-top-chrome><div id=row><button><img alt="@sample_user_9"></button><h1>題名</h1></div></div></div>', wait = () => new Promise(r => setTimeout(r, 60));
+        main.innerHTML = bar;
+        await wait();
+        document.querySelector('#head').insertAdjacentHTML('beforeend', tabs);
+        await wait();
+        document.querySelector('#wrap').insertAdjacentHTML('beforeend', list);
+        """, ["tabs": "<div role=tablist><button role=tab aria-selected=true>すべて</button></div>", "list": "<ul>\(New.notice(2))</ul>"])
+        try await b.settle()
+        #expect(try await b.js("return ['li', '[role=tab]', '#row'].map(s => document.querySelector(s).offsetHeight > 0)") as? [Bool] == [true, true, false])
+    }
+
+    @Test func newPostsRowIsPressedByTheApp() async throws {
+        let b = try await ready("/home", New.page([New.news, New.tweet(0)]), ["autoRefresh": true])
+        #expect(try await b.hiddenKeys() == ["leading-row"])
+        #expect(try await b.js("let hits = 0; document.querySelector('li button').addEventListener('click', () => hits++); window.komado.refresh(1e9); return hits") as? Int == 1)
+    }
+
+    /// 名前は書いた人が決められる。似た文字のボタンは押さない
+    @Test func autoRefreshNeverPressesLookalikes() async throws {
+        let b = try await ready("/notifications", New.page([New.person(2, "1 件を表示"), New.notice(1)]), ["autoRefresh": true])
+        #expect(try await b.js("let hits = 0; document.querySelectorAll('button').forEach(e => e.addEventListener('click', () => hits++)); window.komado.refresh(1e9); return hits") as? Int == 0)
+    }
+
+    @Test func newPostsRowStaysWithoutAutoRefresh() async throws {
+        let b = try await ready("/home", New.page([New.news, New.tweet(0)]), ["autoRefresh": false])
+        #expect(try await b.hiddenKeys() == [])
+    }
+
+    // MARK: アイコンを置く・押し込む
+
+    private func peeks(_ b: SampleBrowser) -> [String?] { b.messages.compactMap { if case .peek(let name, _) = $0 { .some(name) } else { nil } } }
+
+    @Test func restingOnAFaceAsksOnceAfterAPause() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.querySelector('[data-app-face2] img').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(peeks(b) == [])
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(peeks(b) == ["sample_user_1"])
+    }
+
+    @Test func pressingDeepOnAFaceOpensAtOnceWithoutMoving() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let stopped = try await b.js("""
+        const face = document.querySelector('[data-app-face2] img'), go = (type, e = face) => !e.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+        window.hits = 0;
+        document.querySelector('#list').addEventListener('click', e => { e.preventDefault(); window.hits++; });
+        const first = go('webkitmouseforcewillbegin');
+        go('mousedown'); go('webkitmouseforcedown'); go('mouseup');
+        return [first, go('click'), window.hits === 0]
+        """) as? [Bool]
+        #expect(stopped == [true, true, true])
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(peeks(b) == ["sample_user_1"])
+        // 次のふつうのクリックは、いつもどおりプロフィールへ
+        #expect(try await b.js("const face = document.querySelector('[data-app-face2] img'); for (const t of ['mousedown', 'click']) face.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, button: 0 })); return window.hits") as? Int == 1)
+    }
+
+    @Test func pressingDeepElsewhereIsLeftToTheMac() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect(try await b.js("const e = document.querySelector('[id$=\"-text\"]'); const on = t => e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true })); const free = on('webkitmouseforcewillbegin'); on('webkitmouseforcedown'); return free") as? Bool == true)
+        try await b.settle()
+        #expect(peeks(b) == [])
+    }
+
+    @Test func peekShowsThreeOwnPosts() async throws {
+        let b = SampleBrowser(script: Peek.script)
+        let rows = [New.row("tweet-9", New.post(9, "固定", social: true)), New.ad(8), New.row("tweet-7", New.post(7, "ほかの人", user: 2))] + (1...4).map { New.tweet($0, "投稿\($0)") }
+        try await b.open("https://x.com/sample_user_1", New.page(rows))
+        #expect(try #require(try await b.js("return window.komado.show('sample_user_1', true)") as? Double) > 50)
+        #expect(try await b.js("return [...document.querySelectorAll('[data-app-says]')].map(e => e.textContent)") as? [String] == ["投稿1", "投稿2", "投稿3"])
+        #expect(try await b.count("[data-app-peek] button") == 0)
+    }
+
+    // MARK: 書き込み欄
+
+    private func writing(_ html: String) async throws -> SampleBrowser {
+        let b = SampleBrowser(script: Composer.script)
+        try await b.open("https://x.com/compose/post", html)
+        _ = try await b.js("return window.komado.dress()")
+        return b
+    }
+
+    @Test func composerPartsAreFound() async throws {
+        let b = try await writing(New.compose())
+        for (name, id) in [("closecompose", "close"), ("drafts", "drafts"), ("sendbutton", "send"), ("finish", "finish"), ("plus", "more"), ("tools", "tools"), ("foot", "foot"), ("line", "line")] {
+            #expect(try await b.marked(name) == [id])
+        }
+        #expect(try await b.count("[data-app-fresh]") == 1)
+        #expect(try await b.count("[data-app-reply]") == 0)
+    }
+
+    @Test func replyShowsWhoItIsFor() async throws {
+        let b = try await writing(New.compose(quoted: true))
+        #expect(try await b.count("[data-app-reply]") == 1)
+        #expect(try await b.marked("quoted") == ["quoted"])
+    }
+
+    @Test(arguments: [("", false), ("  ", false), ("書きかけ", true)])
+    func knowsWhetherADraftExists(text: String, want: Bool) async throws {
+        #expect(try await writing(New.compose(text: text)).js("return window.komado.hasDraft()") as? Bool == want)
+    }
+
+    /// 書き始めると X が「＋」と文字数の輪を足す。道具と送信のボタンは、大きさも位置も変わらない
+    @Test func typingNeverMovesTheButtons() async throws {
+        let b = try await writing(New.compose())
+        #expect(try await b.js("""
+        const finish = document.querySelector('#finish'), where = () => { window.komado.dress(); return JSON.stringify([...document.querySelectorAll('#tools button, #send')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })); };
+        finish.firstElementChild.remove();
+        const before = where();
+        finish.insertAdjacentHTML('afterbegin', '<div style="display:flex;width:53px"><div role=progressbar>-12</div></div><span style="transform:scale(.5)"><button><svg width=20 height=20></svg></button></span>');
+        const plus = finish.querySelector('button').getBoundingClientRect();
+        return where() === before && plus.width > 0;
+        """) as? Bool == true)
+        #expect(try await b.js("const a = document.querySelector('#finish').getBoundingClientRect(), k = document.querySelector('#tools').getBoundingClientRect(); return k.right <= a.left && a.right <= innerWidth") as? Bool == true)
+    }
+
+    @Test func pickersGetRoomWhileOpen() async throws {
+        let b = try await writing(New.compose())
+        let closed = try #require(try await b.js("return window.komado.dress()") as? Double)
+        #expect(closed < 400)
+        #expect(try #require(try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=grid id=emoji></div>'); return window.komado.dress()") as? Double) >= 560)
+        #expect(try await b.js("document.querySelector('#emoji').remove(); return window.komado.dress()") as? Double == closed)
+    }
+
+    @Test func savingOrDiscardingPressesTheButtonOfX() async throws {
+        let b = try await writing(New.compose(text: "書きかけ"))
+        let closed = try await b.js("return window.komado.dress()") as? Double
+        try await b.js("document.body.insertAdjacentHTML('beforeend', html); window.hits = []; document.querySelectorAll('#ask button').forEach(e => e.onclick = () => window.hits.push(e.textContent))", ["html": New.ask()])
+        #expect(try await b.js("return window.komado.asks() && document.querySelector('#ask').offsetHeight === 0") as? Bool == true)
+        #expect(try await b.js("return window.komado.dress()") as? Double == closed)
+        #expect(try await b.js("window.komado.answer('save'); window.komado.answer('discard'); return window.hits") as? [String] == ["保存", "破棄"])
+    }
+
+    @Test func keepWritingClosesTheQuestionWithEscape() async throws {
+        let b = try await writing(New.compose(text: "書きかけ") + New.ask())
+        #expect(try await b.js("let key = ''; document.querySelector('[data-nested]').addEventListener('keydown', e => key = e.key); window.komado.stay(); return key") as? String == "Escape")
+    }
+
+    @Test func otherQuestionsAreLeftAlone() async throws {
+        let b = try await writing(New.compose(text: "書きかけ") + New.ask("消す"))
+        #expect(try await b.js("return window.komado.asks() || window.komado.answer('discard') || window.komado.stay()") as? Bool == false)
+    }
+}

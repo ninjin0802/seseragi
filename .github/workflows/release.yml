@@ -1,0 +1,46 @@
+# main の App/Info.plist の版に、まだタグがなければ、その版を出す
+name: リリース
+on:
+  push:
+    branches: [main]
+    paths: [App/Info.plist]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw App/Info.plist)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version はもうあります"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.new
+        run: swift test && ./build.sh
+      - if: steps.version.outputs.new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          codesign --verify --strict build/Seseragi.app
+          zip="Seseragi-$VERSION.zip"
+          ditto -c -k --keepParent build/Seseragi.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+          awk -v head="## $VERSION" 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          cat >> notes.md <<'NOTE'
+
+          ---
+          macOS 27 以降、Apple シリコンの Mac 用です。Apple の公証を受けていないので、初めて開くときに警告が出ます。開き方は [README](https://github.com/ninjin0802/seseragi#入れ方) にあります。
+          NOTE
+          gh release create "v$VERSION" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "Seseragi $VERSION" --notes-file notes.md

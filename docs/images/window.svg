@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif" role="img" aria-label="Seseragi の画面の図。左に小さなドック、右にホーム・通知・トレンドの3列">
+<style>
+.paper{fill:#fff}.line{fill:#e4e6ea}.ink{fill:#14181d}.sub{fill:#70777f}.chip{fill:#eceef1}.glass{fill:#f5f7f9;stroke:#dde1e6}.edge{fill:none;stroke:#cfd4da}.link{fill:#127a96}
+.a{fill:#0b7f97}.b{fill:#e2a33b}.c{fill:#5a6fc0}.d{fill:#c5607a}.pink{fill:#fde6ee}.green{fill:#dff5ea}.sky{fill:#cfe9f1}.hill{fill:#4d97a8}.deep{fill:#12506a}
+@media (prefers-color-scheme:dark){.paper{fill:#15181b}.line{fill:#2c3136}.ink{fill:#eef1f4}.sub{fill:#98a1aa}.chip{fill:#2a2f34}.glass{fill:#22272b;stroke:#3a4147}.edge{stroke:#3a4147}.link{fill:#6cc7dd}.pink{fill:#43222e}.green{fill:#1c3a2d}}
+</style>
+<clipPath id="w"><rect x="10" y="10" width="1180" height="740" rx="18"/></clipPath><g clip-path="url(#w)">
+<rect x="10" y="10" width="1180" height="740" rx="0" class="paper"/>
+<circle cx="34" cy="34" r="6.5" fill="#ff5f57"/>
+<circle cx="56" cy="34" r="6.5" fill="#febc2e"/>
+<circle cx="78" cy="34" r="6.5" fill="#28c840"/>
+<rect x="84" y="58" width="1" height="700" rx="0" class="line"/>
+<rect x="452" y="58" width="1" height="700" rx="0" class="line"/>
+<rect x="820" y="58" width="1" height="700" rx="0" class="line"/>
+<rect x="84" y="92" width="1120" height="1" rx="0" class="line"/>
+<text x="100" y="80" class="ink" font-size="13" font-weight="600" text-anchor="start">フォロー中 ⌄</text>
+<text x="424" y="80" class="sub" font-size="15" font-weight="700" text-anchor="start">⋯</text>
+<text x="468" y="80" class="ink" font-size="13" font-weight="600" text-anchor="start">通知</text>
+<text x="792" y="80" class="sub" font-size="15" font-weight="700" text-anchor="start">⋯</text>
+<text x="836" y="80" class="ink" font-size="13" font-weight="600" text-anchor="start">トレンド</text>
+<text x="1160" y="80" class="sub" font-size="15" font-weight="700" text-anchor="start">⋯</text>
+<rect x="24" y="290" width="44" height="132" rx="22" class="glass"/><rect x="24" y="434" width="44" height="44" rx="22" class="glass"/>
+<g fill="none" class="edge" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="45" cy="316" r="6"/><path d="M49.5 320.500l4.500 4.500M38 350h16M38 356h16M38 362h16M39 463l2-7 10-10 5 5-10 10z"/></g>
+<rect x="34" y="382" width="24" height="24" rx="8" class="a"/>
+<text x="46" y="399" class="paper" font-size="12" font-weight="700" text-anchor="middle">せ</text>
+<rect x="98" y="108" width="32" height="32" rx="9" class="a"/>
+<text x="114" y="129" class="paper" font-size="14" font-weight="700" text-anchor="middle">川</text>
+<text x="140" y="120" class="ink" font-size="13" font-weight="600" text-anchor="start">川辺のカメラ</text>
+<text x="225.2" y="120" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_1</text>
+<text x="434" y="120" class="sub" font-size="12" font-weight="400" text-anchor="end">1分</text>
+<text x="140" y="139" class="ink" font-size="13" font-weight="400" text-anchor="start">朝の沢。水の音だけで満足して帰ってきた。</text>
+<clipPath id="p108"><rect x="140" y="150" width="290" height="132" rx="10"/></clipPath><g clip-path="url(#p108)">
+<rect x="140" y="150" width="290" height="132" rx="0" class="sky"/>
+<path class="hill" d="M140 220q70-52 140-12t150-22v104h-290z"/><path class="deep" d="M140 252q60-22 120-4t170-12v54h-290z"/></g>
+<rect x="140" y="290" width="298" height="1" rx="0" class="line"/>
+<rect x="98" y="306" width="32" height="32" rx="9" class="b"/>
+<text x="114" y="327" class="paper" font-size="14" font-weight="700" text-anchor="middle">夜</text>
+<text x="140" y="318" class="ink" font-size="13" font-weight="600" text-anchor="start">夜ふかし工房</text>
+<text x="225.2" y="318" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_2</text>
+<text x="434" y="318" class="sub" font-size="12" font-weight="400" text-anchor="end">4分</text>
+<text x="140" y="337" class="ink" font-size="13" font-weight="400" text-anchor="start">自作キーボード、配列を変えたら</text>
+<text x="140" y="356" class="ink" font-size="13" font-weight="400" text-anchor="start">昨日までの指が全部迷子になった。</text>
+<rect x="140" y="371" width="298" height="1" rx="0" class="line"/>
+<rect x="98" y="387" width="32" height="32" rx="9" class="c"/>
+<text x="114" y="408" class="paper" font-size="14" font-weight="700" text-anchor="middle">本</text>
+<text x="140" y="399" class="ink" font-size="13" font-weight="600" text-anchor="start">本棚の整理人</text>
+<text x="225.2" y="399" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_3</text>
+<text x="434" y="399" class="sub" font-size="12" font-weight="400" text-anchor="end">9分</text>
+<text x="140" y="418" class="ink" font-size="13" font-weight="400" text-anchor="start">積んである本を数えたら 41 冊。</text>
+<text x="140" y="437" class="ink" font-size="13" font-weight="400" text-anchor="start">数えなければよかった。</text>
+<rect x="140" y="452" width="298" height="1" rx="0" class="line"/>
+<rect x="98" y="468" width="32" height="32" rx="9" class="d"/>
+<text x="114" y="489" class="paper" font-size="14" font-weight="700" text-anchor="middle">喫</text>
+<text x="140" y="480" class="ink" font-size="13" font-weight="600" text-anchor="start">喫茶みなも</text>
+<text x="212.0" y="480" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_4</text>
+<text x="434" y="480" class="sub" font-size="12" font-weight="400" text-anchor="end">12分</text>
+<text x="140" y="499" class="ink" font-size="13" font-weight="400" text-anchor="start">冬の限定、柚子のプリンを始めました。</text>
+<text x="140" y="518" class="ink" font-size="13" font-weight="400" text-anchor="start">15 時ごろには売り切れそうです。</text>
+<rect x="140" y="533" width="298" height="1" rx="0" class="line"/>
+<rect x="98" y="549" width="32" height="32" rx="9" class="a"/>
+<text x="114" y="570" class="paper" font-size="14" font-weight="700" text-anchor="middle">川</text>
+<text x="140" y="561" class="ink" font-size="13" font-weight="600" text-anchor="start">川辺のカメラ</text>
+<text x="225.2" y="561" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_1</text>
+<text x="434" y="561" class="sub" font-size="12" font-weight="400" text-anchor="end">20分</text>
+<text x="140" y="580" class="ink" font-size="13" font-weight="400" text-anchor="start">三脚を忘れた日のほうが、よく歩く。</text>
+<rect x="140" y="595" width="298" height="1" rx="0" class="line"/>
+<rect x="98" y="611" width="32" height="32" rx="9" class="b"/>
+<text x="114" y="632" class="paper" font-size="14" font-weight="700" text-anchor="middle">夜</text>
+<text x="140" y="623" class="ink" font-size="13" font-weight="600" text-anchor="start">夜ふかし工房</text>
+<text x="225.2" y="623" class="sub" font-size="12" font-weight="400" text-anchor="start">@sample_user_2</text>
+<text x="434" y="623" class="sub" font-size="12" font-weight="400" text-anchor="end">31分</text>
+<text x="140" y="642" class="ink" font-size="13" font-weight="400" text-anchor="start">はんだの煙、目にしみる季節。</text>
+<rect x="140" y="657" width="298" height="1" rx="0" class="line"/>
+<rect x="464" y="102" width="60" height="26" rx="8" class="chip"/>
+<text x="494" y="119" class="ink" font-size="12" font-weight="600" text-anchor="middle">すべて</text>
+<text x="548" y="119" class="sub" font-size="12" font-weight="400" text-anchor="start">優先</text>
+<text x="592" y="119" class="sub" font-size="12" font-weight="400" text-anchor="start">@ツイート</text>
+<rect x="452" y="138" width="368" height="1" rx="0" class="line"/>
+<rect x="466" y="152" width="32" height="32" rx="9" class="pink"/>
+<text x="482" y="174" font-size="16" text-anchor="middle" fill="#e0245e">♥</text>
+<rect x="508" y="152" width="24" height="24" rx="7" class="c"/>
+<text x="802" y="166" class="sub" font-size="12" font-weight="400" text-anchor="end">3分</text>
+<text x="508" y="196" class="ink" font-size="13" font-weight="400" text-anchor="start">本棚の整理人さんがいいねしました</text>
+<text x="508" y="215" class="sub" font-size="13" font-weight="400" text-anchor="start">冬の空気、すこし甘い</text>
+<rect x="508" y="230" width="298" height="1" rx="0" class="line"/>
+<rect x="466" y="244" width="32" height="32" rx="9" class="green"/>
+<text x="482" y="266" font-size="16" text-anchor="middle" fill="#17a567">⟲</text>
+<rect x="508" y="244" width="24" height="24" rx="7" class="d"/>
+<text x="802" y="258" class="sub" font-size="12" font-weight="400" text-anchor="end">18分</text>
+<text x="508" y="288" class="ink" font-size="13" font-weight="400" text-anchor="start">喫茶みなもさんがリポストしました</text>
+<text x="508" y="307" class="sub" font-size="13" font-weight="400" text-anchor="start">昼休みに読む用の記事を並べた</text>
+<rect x="508" y="322" width="298" height="1" rx="0" class="line"/>
+<rect x="466" y="336" width="32" height="32" rx="9" class="pink"/>
+<text x="482" y="358" font-size="16" text-anchor="middle" fill="#e0245e">♥</text>
+<rect x="508" y="336" width="24" height="24" rx="7" class="a"/>
+<text x="802" y="350" class="sub" font-size="12" font-weight="400" text-anchor="end">1時間</text>
+<text x="508" y="380" class="ink" font-size="13" font-weight="400" text-anchor="start">川辺のカメラさんがいいねしました</text>
+<text x="508" y="399" class="sub" font-size="13" font-weight="400" text-anchor="start">柚子のプリン、並ぶ価値あり</text>
+<rect x="508" y="414" width="298" height="1" rx="0" class="line"/>
+<rect x="466" y="428" width="32" height="32" rx="9" class="pink"/>
+<text x="482" y="450" font-size="16" text-anchor="middle" fill="#e0245e">♥</text>
+<rect x="508" y="428" width="24" height="24" rx="7" class="b"/>
+<text x="802" y="442" class="sub" font-size="12" font-weight="400" text-anchor="end">2時間</text>
+<text x="508" y="472" class="ink" font-size="13" font-weight="400" text-anchor="start">夜ふかし工房さんほか2人がいいねしました</text>
+<text x="508" y="491" class="sub" font-size="13" font-weight="400" text-anchor="start">机の上を片づけたら広い</text>
+<rect x="508" y="506" width="298" height="1" rx="0" class="line"/>
+<rect x="466" y="520" width="32" height="32" rx="9" class="green"/>
+<text x="482" y="542" font-size="16" text-anchor="middle" fill="#17a567">⟲</text>
+<rect x="508" y="520" width="24" height="24" rx="7" class="c"/>
+<text x="802" y="534" class="sub" font-size="12" font-weight="400" text-anchor="end">3時間</text>
+<text x="508" y="564" class="ink" font-size="13" font-weight="400" text-anchor="start">本棚の整理人さんがリポストしました</text>
+<text x="508" y="583" class="sub" font-size="13" font-weight="400" text-anchor="start">図書館の返却日は今日です</text>
+<rect x="508" y="598" width="298" height="1" rx="0" class="line"/>
+<rect x="466" y="612" width="32" height="32" rx="9" class="pink"/>
+<text x="482" y="634" font-size="16" text-anchor="middle" fill="#e0245e">♥</text>
+<rect x="508" y="612" width="24" height="24" rx="7" class="d"/>
+<text x="802" y="626" class="sub" font-size="12" font-weight="400" text-anchor="end">5時間</text>
+<text x="508" y="656" class="ink" font-size="13" font-weight="400" text-anchor="start">喫茶みなもさんがいいねしました</text>
+<text x="508" y="675" class="sub" font-size="13" font-weight="400" text-anchor="start">川の音が入った動画</text>
+<rect x="508" y="690" width="298" height="1" rx="0" class="line"/>
+<text x="836" y="120" class="sub" font-size="12" font-weight="600" text-anchor="start">今日のトレンド</text>
+<text x="854" y="148" class="sub" font-size="13" font-weight="400" text-anchor="end">1</text>
+<text x="870" y="148" class="ink" font-size="13" font-weight="600" text-anchor="start">#冬の沢歩き</text>
+<text x="870" y="166" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="1166" y="148" class="sub" font-size="11.5" font-weight="400" text-anchor="end">12,480件</text>
+<text x="854" y="201" class="sub" font-size="13" font-weight="400" text-anchor="end">2</text>
+<text x="870" y="201" class="ink" font-size="13" font-weight="600" text-anchor="start">柚子プリン</text>
+<text x="870" y="219" class="sub" font-size="11.5" font-weight="400" text-anchor="start">グルメ・トレンド</text>
+<text x="1166" y="201" class="sub" font-size="11.5" font-weight="400" text-anchor="end">8,214件</text>
+<text x="854" y="254" class="sub" font-size="13" font-weight="400" text-anchor="end">3</text>
+<text x="870" y="254" class="ink" font-size="13" font-weight="600" text-anchor="start">積読の数</text>
+<text x="870" y="272" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="1166" y="254" class="sub" font-size="11.5" font-weight="400" text-anchor="end">5,092件</text>
+<text x="854" y="307" class="sub" font-size="13" font-weight="400" text-anchor="end">4</text>
+<text x="870" y="307" class="ink" font-size="13" font-weight="600" text-anchor="start">自作キーボード</text>
+<text x="870" y="325" class="sub" font-size="11.5" font-weight="400" text-anchor="start">テクノロジー・トレンド</text>
+<text x="1166" y="307" class="sub" font-size="11.5" font-weight="400" text-anchor="end">4,377件</text>
+<text x="854" y="360" class="sub" font-size="13" font-weight="400" text-anchor="end">5</text>
+<text x="870" y="360" class="ink" font-size="13" font-weight="600" text-anchor="start">返却日</text>
+<text x="870" y="378" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="854" y="413" class="sub" font-size="13" font-weight="400" text-anchor="end">6</text>
+<text x="870" y="413" class="ink" font-size="13" font-weight="600" text-anchor="start">#朝のカメラ</text>
+<text x="870" y="431" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="1166" y="413" class="sub" font-size="11.5" font-weight="400" text-anchor="end">2,650件</text>
+<text x="854" y="466" class="sub" font-size="13" font-weight="400" text-anchor="end">7</text>
+<text x="870" y="466" class="ink" font-size="13" font-weight="600" text-anchor="start">はんだの煙</text>
+<text x="870" y="484" class="sub" font-size="11.5" font-weight="400" text-anchor="start">テクノロジー・トレンド</text>
+<text x="854" y="519" class="sub" font-size="13" font-weight="400" text-anchor="end">8</text>
+<text x="870" y="519" class="ink" font-size="13" font-weight="600" text-anchor="start">毛布を出した</text>
+<text x="870" y="537" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="1166" y="519" class="sub" font-size="11.5" font-weight="400" text-anchor="end">1,983件</text>
+<text x="854" y="572" class="sub" font-size="13" font-weight="400" text-anchor="end">9</text>
+<text x="870" y="572" class="ink" font-size="13" font-weight="600" text-anchor="start">川の音</text>
+<text x="870" y="590" class="sub" font-size="11.5" font-weight="400" text-anchor="start">音楽・トレンド</text>
+<text x="854" y="625" class="sub" font-size="13" font-weight="400" text-anchor="end">10</text>
+<text x="870" y="625" class="ink" font-size="13" font-weight="600" text-anchor="start">#三脚を忘れた日</text>
+<text x="870" y="643" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+<text x="1166" y="625" class="sub" font-size="11.5" font-weight="400" text-anchor="end">1,204件</text>
+<text x="854" y="678" class="sub" font-size="13" font-weight="400" text-anchor="end">11</text>
+<text x="870" y="678" class="ink" font-size="13" font-weight="600" text-anchor="start">帰り道の月</text>
+<text x="870" y="696" class="sub" font-size="11.5" font-weight="400" text-anchor="start">日本のトレンド</text>
+</g><rect x="10" y="10" width="1180" height="740" rx="18" class="edge"/></svg>

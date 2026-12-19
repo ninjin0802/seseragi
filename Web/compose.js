@@ -1,0 +1,115 @@
+// 書き込み欄の組み直し（仕様 6.4）。X の部品はそのまま使い、並べ方と見た目だけを変える
+if (location.protocol !== 'https:' || location.hostname !== 'x.com' || window !== top) return;
+
+const root = document.documentElement, sheet = new CSSStyleSheet();
+sheet.replaceSync(CSS_TEXT);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+const mark = (e, name) => e?.toggleAttribute(`data-app-${name}`, true);
+
+/** 新しい版の組み直し。X は投稿画面を、ホームの上に重なる札として出す */
+function dressNew() {
+  const box = one('composeBox'), draft = one('draft'), form = draft?.closest('form');
+  root.toggleAttribute('data-app-fresh', !!form);
+  if (!form) return 420;
+  root.toggleAttribute('data-app-dark', !!isDark());
+  const buttons = [...form.querySelectorAll('button')], send = buttons.findLast(e => !e.querySelector('svg')), tools = one('composeTool', form)?.parentElement;
+  const quoted = one('spot', form)?.parentElement.parentElement;
+  root.toggleAttribute('data-app-reply', !!quoted);
+  mark(box, 'box'); mark(form, 'form'); mark(quoted, 'quoted');
+  mark(one('closeCompose', box), 'closecompose');
+  mark(one('drafts', box), 'drafts');
+  mark(one('closeCompose', box)?.closest('[data-slot]:not(button)'), 'head');
+  mark(form.closest('[data-slot]'), 'body');
+  mark(send, 'sendbutton');
+  mark(send?.parentElement, 'finish');
+  // 書き始めると出る、次の投稿を足す「＋」
+  [...send?.parentElement.querySelectorAll('button') ?? []].forEach(e => e !== send && mark(e, 'plus'));
+  mark([...send?.parentElement.children ?? []].find(e => one('composeCount', e)), 'count');
+  mark(one('composeUpsell', form)?.closest('[role]'), 'upsell');
+  mark(tools, 'tools');
+  all('composeTool', form).forEach(e => mark(e, 'tool'));
+  all('composeSpare', form).forEach(e => mark(e, 'spare'));
+  mark(tools?.parentElement, 'kit');
+  mark(tools?.parentElement.parentElement, 'foot');
+  let line = draft;
+  while (line.parentElement && !line.parentElement.querySelector(':scope > img, :scope > * > img')) line = line.parentElement;
+  mark(line.parentElement, 'line');
+  mark([...line.parentElement.children].find(e => e !== line), 'face');
+  // メニューや絵文字の一覧は、開いている間だけ場所を空ける
+  const over = one('menu') || one('floating') || (all('dialog').length > 1 && !asks());
+  const height = form.getBoundingClientRect().height + 22;
+  return over ? Math.max(560, height) : height;
+}
+/** 組み直して、中身がちょうど収まる高さを返す。X の別の画面（下書き、予約など）は素のまま見せる */
+function dress() {
+  if (isNew()) return dressNew();
+  const draft = one('draft'), button = one('sendButton');
+  let head = button;
+  while (head && !head.parentElement?.contains(draft)) head = head.parentElement;
+  const box = head?.parentElement, body = draft && box && [...box.children].find(e => e.contains(draft));
+  // ボタンが入力欄と同じ帯にある作りなら、崩さないよう手を付けない
+  const ready = !!body && body !== head && !head.contains(one('toolBar'));
+  root.toggleAttribute('data-app-compose', ready);
+  if (!ready) return Math.max(420, innerHeight + missingHeight());
+  root.toggleAttribute('data-app-dark', !!isDark());
+  root.toggleAttribute('data-app-reply', !!one('post', body));
+  mark(box, 'box'); mark(head, 'head'); mark(body, 'body');
+  for (const name of ['sendButton', 'drafts', 'closeCompose']) {
+    const e = one(name, head);
+    mark(e, name.toLowerCase());
+    for (let up = e?.parentElement; up && up !== box; up = up.parentElement) mark(up, 'loose');
+  }
+  all('draftBox').forEach(e => mark(e, 'draft'));
+  all('selfAvatar', body).filter(e => !around('post', e)).forEach(e => mark(e, 'face'));
+  const quoted = one('post', body);
+  mark(quoted, 'quoted');
+  if (quoted) {
+    all('postText', quoted).forEach(e => mark(e, 'quotedtext'));
+    for (const name of ['photo', 'video', 'card']) all(name, quoted).forEach(e => mark(e, 'quotedmedia'));
+  }
+  mark(one('toolBar'), 'tools');
+  mark(one('toolList'), 'toollist');
+  all('tool').forEach(e => mark(e, 'tool'));
+  const height = body.lastElementChild.getBoundingClientRect().bottom - body.firstElementChild.getBoundingClientRect().top;
+  // メニューや絵文字の一覧は、開いている間だけ場所を空ける
+  const layers = one('layers');
+  const over = !asks() && (one('menu') || one('dialog') || layers && !layers.contains(box) && [...layers.querySelectorAll('*')].some(e => e.offsetHeight > 60));
+  return over ? Math.max(560, height) : height;
+}
+/** 書きかけで閉じようとしているか。X の確認画面は、描かれる前に隠す */
+function asks() {
+  const sheet = one('askSheet'), draft = one('draft');
+  if (!sheet || !draft || !askButton('save') || !askButton('discard')) return false;
+  let layer = sheet;
+  while (layer.parentElement && !layer.parentElement.contains(draft)) layer = layer.parentElement;
+  mark(layer, 'ask');
+  return true;
+}
+new MutationObserver(asks).observe(document, { childList: true, subtree: true });
+/** 利用者がポップアップで選んだものを、X のボタンで行う */
+function answer(name) {
+  if (!asks()) return false;
+  askButton(name)?.click();
+  return true;
+}
+/** 書き続ける。X の確認画面は Esc で閉じる */
+function stay() {
+  if (!asks()) return false;
+  one('askSheet').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+  return true;
+}
+/** X の中で移る。前の入力欄が残っている間は、書けることにしない */
+let left = null;
+function go(path) {
+  left = one('draft');
+  visit(path);
+  return true;
+}
+/** カーソルが見えていても、入力欄が選ばれていないことがある。そのまま打つと、変換の始まりが X に伝わらず、文字が二重になる */
+function focus() {
+  const draft = one('draft');
+  if (draft && document.activeElement !== draft) draft.focus({ preventScroll: true });
+  return !!draft;
+}
+document.addEventListener('selectionchange', () => { if (one('draft')?.contains(getSelection().anchorNode)) focus(); });
+window.komado = { dress, hasDraft, focus, go, asks, answer, stay, canWrite: () => !!one('draft') && one('draft') !== left };

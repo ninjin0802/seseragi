@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja" data-mode="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Komado 画面の見本</title>
+<!-- 見た目を相談するための見本。アプリのコードではない。決まりは docs/specs/app-spec.md が正 -->
+<style>
+:root{
+  --desk:#b9c4bf; --desk-ink:#1d2b27; --rail:#24443b; --rail-ink:#a9c4ba; --rail-on:#fff;
+  --bar:#eef1ef; --paper:#fff; --ink:#17201d; --sub:#66736e; --line:#e1e6e3;
+  --pick:#edf4f0; --accent:#1f6f5c; --on-accent:#fff; --warn:#9a5b00; --warn-bg:#fff3dc; --photo1:#7fa79a; --photo2:#d9c690;
+}
+[data-mode=dark]{
+  --desk:#17211e; --desk-ink:#dbe5e1; --rail:#10201b; --rail-ink:#7f9a90; --rail-on:#eafff7;
+  --bar:#222a27; --paper:#181d1b; --ink:#e6ebe9; --sub:#93a09b; --line:#2b3431;
+  --pick:#20302a; --accent:#6cc3aa; --on-accent:#0c1f19; --warn:#f0bd69; --warn-bg:#39301d; --photo1:#3f6a5d; --photo2:#8a7a4a;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--desk);color:var(--desk-ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;
+  display:flex;flex-wrap:wrap;gap:32px;justify-content:center;align-items:flex-start;padding:24px 16px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.win{background:var(--paper);color:var(--ink);border-radius:12px;overflow:hidden;box-shadow:0 0 0 .5px #0005,0 18px 50px #0006}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+
+/* 本体 */
+#app{width:min(420px,100%);height:min(860px,calc(100vh - 48px));min-height:480px;display:grid;grid-template:40px auto 1fr/56px 1fr;position:relative}
+.bar{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)}
+.title{font-weight:600;padding:4px 10px;border-radius:6px}.title:hover{background:var(--line)}
+.title::after{content:"";display:inline-block;margin:0 0 2px 7px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
+.side{width:52px;display:flex;justify-content:flex-end}
+.rail{grid-row:2/4;grid-column:1;background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0}
+.rail button{width:40px;height:40px;display:grid;place-items:center;border-radius:9px}
+.rail button:hover{color:var(--rail-on)}.rail [aria-current=true]{background:#ffffff24;color:var(--rail-on)}
+.rail .warn{margin-top:auto;color:#ffc766}
+.band{grid-column:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 12px;background:var(--warn-bg);color:var(--warn);font-size:12px}
+.band button{font-weight:600;text-decoration:underline;text-underline-offset:2px}
+[hidden]{display:none!important}
+.feed{grid-column:2;grid-row:3;overflow-y:auto;margin:0;padding:0;list-style:none}
+.post{position:relative;display:grid;grid-template-columns:32px 1fr;gap:0 9px;padding:6px 12px 6px 10px;border-bottom:1px solid var(--line);border-left:3px solid transparent;line-height:1.35;cursor:default}
+.post[aria-selected=true]{background:var(--pick);border-left-color:var(--accent)}
+.face{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:600}
+.head{display:flex;gap:5px;white-space:nowrap}.head b{overflow:hidden;text-overflow:ellipsis}.head span{color:var(--sub);overflow:hidden;text-overflow:ellipsis}.head time{margin-left:auto;color:var(--sub);font-size:12px}
+.note{grid-column:2;font-size:11px;color:var(--sub)}
+.photo{margin-top:5px;height:150px;border-radius:7px;background:linear-gradient(170deg,var(--photo2) 0 48%,var(--photo1) 48.4%)}
+.quote{margin-top:4px;padding-left:8px;border-left:2px solid var(--line);color:var(--sub);font-size:12px}
+.acts{display:none;gap:2px;color:var(--sub)}
+.post[aria-selected=true] .acts{display:flex;position:absolute;z-index:1;right:8px;top:-13px;padding:1px;border-radius:8px;background:var(--paper);box-shadow:0 0 0 1px var(--line),0 2px 8px #0003}
+.post:first-child[aria-selected=true] .acts{top:1px}
+.acts button{display:flex;gap:4px;align-items:center;font-size:11px;padding:3px 7px;border-radius:6px}.acts button:hover{background:var(--pick);color:var(--accent)}
+.acts svg{width:15px;height:15px}.acts [aria-pressed=true]{color:#c2334f}.acts [aria-pressed=true] svg{fill:currentColor}
+.raw-only{display:none}
+
+/* 素の表示（比べる用のイメージ） */
+.raw .raw-only{display:grid}
+.raw .post{grid-template-columns:40px 1fr;gap:0 12px;padding:12px 16px 10px 13px;font-size:15px;line-height:1.4;background:none;border-left-color:transparent}
+.raw .face{width:40px;height:40px;border-radius:50%}.raw .photo{height:260px;border-radius:14px}
+.raw .post .acts,.raw .post[aria-selected=true] .acts{display:flex;position:static;justify-content:space-between;margin-top:10px;padding:0;box-shadow:none;background:none}
+
+.menu{position:absolute;top:38px;left:50%;translate:-50%;z-index:2;width:220px;padding:5px;border-radius:9px;background:var(--paper);box-shadow:0 0 0 .5px #0004,0 10px 30px #0005}
+.menu button{display:block;width:100%;text-align:left;padding:4px 8px 4px 24px;border-radius:5px;position:relative}.menu button:hover{background:var(--accent);color:var(--on-accent)}
+.menu [aria-checked=true]::before{content:"✓";position:absolute;left:8px}.menu hr{border:0;border-top:1px solid var(--line);margin:5px 8px}
+
+/* 右側 */
+.right{width:min(440px,100%);display:grid;gap:20px}
+.try h1{font-size:20px;line-height:1.3;margin:0 0 6px}.try p{margin:0 0 12px;max-width:38em}
+.seg{display:inline-flex;margin:0 10px 8px 0;border-radius:8px;background:#0002;padding:2px}.seg button{padding:5px 12px;border-radius:6px}
+.seg [aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:600}
+.set .top{display:flex;align-items:center;padding:12px;background:var(--bar)}.set .top strong{margin:auto;translate:-26px}
+.tabs{display:flex;justify-content:center;gap:4px;padding:0 0 10px;background:var(--bar);border-bottom:1px solid var(--line)}
+.tabs button{padding:4px 12px;border-radius:6px}.tabs [aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.pane{padding:18px 20px;min-height:236px}.row{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;margin-bottom:14px}
+.pane label{display:flex;gap:7px;align-items:center;margin-bottom:8px}.row label{display:inline-flex;margin:0 10px 0 0}.pane input{accent-color:var(--accent)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:400;color:var(--sub)}td,th{padding:5px 6px;border-bottom:1px solid var(--line)}.off{color:var(--sub)}
+.push{padding:4px 12px;border-radius:6px;box-shadow:0 0 0 1px var(--line);background:var(--bar);margin:12px 6px 0 0}
+.state{list-style:none;padding:0;margin:0}.state li{padding:3px 0}.state .bad{color:var(--warn)}
+</style>
+
+<section class="win" id="app" aria-label="アプリの窓の見本">
+  <div class="bar"><div class="lights side" style="justify-content:flex-start"><i></i><i></i><i></i></div>
+    <button class="title" id="title" aria-haspopup="menu">フォロー中</button>
+    <div class="side"><button aria-label="読み直す"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button></div></div>
+  <nav class="rail" id="rail" aria-label="移動"></nav>
+  <div class="band" id="band"><span>今は人気順です</span><button>最新にする</button></div>
+  <ul class="feed" id="feed" role="listbox" aria-label="投稿"></ul>
+  <div class="menu" id="menu" role="menu" hidden></div>
+</section>
+
+<div class="right">
+  <section class="try">
+    <h1>触って試せる画面の見本</h1>
+    <p>投稿をクリックすると、ボタンが右上に重なって出ます。上のタイトルから一覧を切り替えられます。投稿はすべて作り物です。</p>
+    <div class="seg" id="view"><button aria-pressed="true">詰めた表示</button><button aria-pressed="false">素の表示（イメージ）</button></div>
+    <div class="seg" id="mode"><button aria-pressed="true">ライト</button><button aria-pressed="false">ダーク</button></div>
+  </section>
+  <section class="win set" aria-label="設定の見本">
+    <div class="top"><div class="lights"><i></i><i></i><i></i></div><strong>設定</strong></div>
+    <div class="tabs" role="tablist" id="tabs"><button role="tab">一般</button><button role="tab">ミュート</button><button role="tab">リスト</button><button role="tab">状態</button></div>
+    <div class="pane" role="tabpanel">
+      <div class="row"><span>見た目</span><span><label><input type="radio" name="a" checked>自動</label><label><input type="radio" name="a">ライト</label><label><input type="radio" name="a">ダーク</label></span></div>
+      <div class="row"><span>文字の大きさ</span><input type="range" min="80" max="150" step="10" value="100" id="zoom" aria-label="文字の大きさ"></div>
+      <label><input type="checkbox" checked>広告を隠す</label><label><input type="checkbox" checked>おすすめユーザーとトレンドを隠す</label></div>
+    <div class="pane" role="tabpanel"><table><tr><th>種類<th>内容<th>期限<tr><td>単語<td>ネタバレ<td>あと5日<tr><td>正規表現<td>第\d+話.*感想<td>なし<tr class="off"><td>単語<td>選挙<td>切れました</table>
+      <button class="push">追加</button><button class="push">編集</button><button class="push">削除</button></div>
+    <div class="pane" role="tabpanel"><table><tr><th>メニューに出すリスト<tr><td>カメラ仲間<tr><td>ニュース</table><button class="push">削除</button></div>
+    <div class="pane" role="tabpanel"><ul class="state"><li>✓ タイムライン<li>✓ 本文<li>✓ ボタン<li class="bad">⚠ 広告を隠す：目印が見つかりません</ul>
+      <p>この画面で隠した数：広告 3、ミュート 5</p><button class="push">素の表示にする</button><button class="push">読み直す</button></div>
+  </section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const nav=[['ホーム','<path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z"/>'],['通知','<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'],['リスト','<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'],['検索','<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'],['プロフィール','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>']];
+$('#rail').innerHTML=nav.map(([n,d],i)=>`<button aria-label="${n}" title="${n}  ⌘${i+1}" aria-current="${!i}">${ic(d)}</button>`).join('')+`<button class="warn" aria-label="一部の機能が止まっています" title="一部の機能が止まっています">${ic('<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>')}</button>`;
+const acts=[['返信','<path d="M4 5h16v11H11l-5 4v-4H4z"/>',2],['リポスト','<path d="M5 9l3-3 3 3M8 6v9a3 3 0 0 0 3 3h2M19 15l-3 3-3-3M16 18V9a3 3 0 0 0-3-3h-2"/>',4],['いいね','<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',18],['ブックマーク','<path d="M7 4h10v16l-5-4-5 4z"/>','']];
+const P=[
+ ['森','#5b7f4b','森の道具箱','sample_user_1','2分','朝の市場で、ずっと探していた古い巻き尺を見つけた。目盛りがまだ読める。'],
+ ['海','#2f6d8c','海辺の写真室','sample_user_2','5分','今日の港。風が強くて三脚が役に立たなかった。','photo'],
+ ['ク','#8a5a83','クロッキー部','sample_user_3','8分','30秒スケッチを毎日続けて100日目。線が迷わなくなってきた。'],
+ ['広','#777','サンプル社','sample_ad_1','広告','新しい暮らしを、もっと身近に。くわしくはこちら。','ad'],
+ ['喫','#8b6238','喫茶みなみ','sample_user_4','12分','本日のケーキはりんごとくるみです。15時ごろ焼き上がります。'],
+ ['夜','#39466f','夜ふかし電波','sample_user_5','15分','この話、来週の回でもう少し掘り下げます。','quote'],
+ ['駅','#a0503f','駅前の古本屋','sample_user_6','21分','文庫の棚を入れ替えました。旅の本を少し多めに置いています。','note'],
+ ['雨','#4d7d86','雨雲メモ','sample_user_7','26分','夕方から降りそう。自転車の人は早めに帰るのがよさそうです。'],
+ ['豆','#6b7a35','豆の記録','sample_user_8','31分','深煎りを5度低い湯で淹れてみた。苦みが丸くなって、こっちのほうが好き。'],
+ ['机','#76604e','机の上','sample_user_9','38分','キーボードの掃除をしたら、なくしたと思っていたネジが出てきた。'],
+ ['山','#49705f','山小屋だより','sample_user_10','44分','初雪です。登山口までの道は、朝晩の凍結に気をつけてください。']];
+$('#feed').innerHTML=P.map(([f,c,n,id,t,b,x],i)=>`<li class="post ${x=='ad'?'raw-only':''}" role="option" tabindex="0" aria-selected="${i==2}">
+ ${x=='note'?'<div class="note">机の上さんがリポスト</div>':''}<div class="face" style="background:${c};grid-column:1">${f}</div><div style="min-width:0"><div class="head"><b>${n}</b><span>@${id}</span><time>${t}</time></div>${b}
+ ${x=='photo'?'<div class="photo" role="img" aria-label="港の写真の見本"></div>':''}${x=='quote'?'<div class="quote">ラジオ倉庫：真空管の音が好きな人、どのくらいいますか</div>':''}
+ <div class="acts">${acts.map(([a,d,k])=>`<button aria-label="${a}" title="${a}" ${a=='いいね'?'aria-pressed="false"':''}>${ic(d)}${k}</button>`).join('')}</div></div></li>`).join('');
+const posts=[...document.querySelectorAll('.post')], pick=p=>posts.forEach(q=>q.setAttribute('aria-selected',q==p));
+$('#feed').onclick=e=>{const b=e.target.closest('.acts button'); if(b){ if(b.ariaPressed) b.ariaPressed=b.ariaPressed!='true'; return } const p=e.target.closest('.post'); if(p) pick(p)};
+document.onkeydown=e=>{ if(e.key=='Escape'){pick();$('#menu').hidden=true} if(e.key!='j'&&e.key!='k')return;
+ const v=posts.filter(p=>p.offsetHeight), i=v.findIndex(p=>p.ariaSelected=='true'), n=v[Math.max(0,Math.min(v.length-1,i+(e.key=='j'?1:-1)))]; pick(n); n.scrollIntoView({block:'nearest'})};
+const M=['フォロー中（最新）','フォロー中（人気）','おすすめ',0,'カメラ仲間','ニュース',0,'リストを整理…'];
+function show(i){ $('#menu').innerHTML=M.map((m,j)=>m?`<button role="menuitemradio" aria-checked="${i==j}" data-i="${j}">${m}</button>`:'<hr>').join(''); $('#title').textContent=['フォロー中・最新','フォロー中・人気'][i]||M[i]; $('#band').hidden=i!=1; $('#menu').hidden=true }
+show(1); $('#title').onclick=()=>$('#menu').hidden=!$('#menu').hidden;
+$('#menu').onclick=e=>{const i=e.target.dataset.i; if(i==7) tab(2),$('#menu').hidden=true; else if(i) show(+i)}; $('#band button').onclick=()=>show(0);
+$('#rail').onclick=e=>{const b=e.target.closest('button'); if(!b)return; if(b.className=='warn') return tab(3); document.querySelectorAll('#rail button').forEach(q=>q.setAttribute('aria-current',q==b))};
+const seg=(s,f)=>$(s).onclick=e=>{const b=[...$(s).children], i=b.indexOf(e.target); if(i<0)return; b.forEach((q,j)=>q.ariaPressed=j==i); f(i)};
+seg('#view',i=>$('#feed').classList.toggle('raw',!!i)); seg('#mode',i=>document.documentElement.dataset.mode=i?'dark':'light');
+const tabs=[...$('#tabs').children], panes=[...document.querySelectorAll('.pane')]; function tab(i){tabs.forEach((t,j)=>t.ariaSelected=i==j);panes.forEach((p,j)=>p.hidden=i!=j)} tabs.forEach((t,i)=>t.onclick=()=>tab(i)); tab(0);
+$('#zoom').oninput=e=>$('#feed').style.zoom=e.target.value/100;
+</script>
+</html>
