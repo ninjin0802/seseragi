@@ -621,6 +621,11 @@ struct NewPageTests {
         let seen = "return [...document.querySelectorAll('#tools > *')].filter(e => e.offsetWidth).map(e => e.id)"
         #expect(try await writing(New.compose(tools: 7)).js(seen) as? [String] == ["tool1", "tool2", "tool3", "more3"])
         #expect(try await writing(New.compose()).js(seen) as? [String] == ["tool1", "tool2"])
+        // X は道具の列を、中身で幅が決まらない箱にしている。つぶれて重ならないこと
+        for tools in [2, 7] {
+            let apart = "const at = [...document.querySelectorAll('#foot button')].map(e => e.getBoundingClientRect()).filter(r => r.width); return at.length > 2 && at.every((r, i) => r.width >= 20 && r.left >= 0 && (!i || r.left >= at[i - 1].right - .5))"
+            #expect(try await writing(New.compose(tools: tools)).js(apart) as? Bool == true, "\(tools)")
+        }
     }
 
     @Test func composerTakesTheBackdrop() async throws {

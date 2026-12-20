@@ -99,7 +99,7 @@ enum New {
         <div role=dialog data-composer style="position:fixed;inset:0"><div data-slot=xds-modal-header><button id=close><svg data-icon=icon-close-md></svg></button><button id=drafts>下書き</button></div>
         <div data-slot=xds-modal-body><form>\(quoted ? "<div id=quoted><div><div data-post-avatar></div></div><div>返信先の文</div></div>" : "")
         <div id=line><div><img></div><div><textarea>\(text)</textarea></div></div>
-        <div id=foot style="display:flex"><div style="display:flex"><div id=tools>\((1...tools).map { "<div data-truncator=\($0 - 1) id=more\($0 - 1)><button><svg></svg></button></div><div data-truncated-item=\($0) id=tool\($0)><button><svg></svg></button></div>" }.joined())</div></div><div id=finish style="display:flex"><button id=more><svg></svg></button><button id=send>投稿する</button></div></div></form></div></div>
+        <div id=foot style="display:flex"><div style="display:flex"><div id=tools style="display:flex;container-type:inline-size">\((1...tools).map { "<div data-truncator=\($0 - 1) id=more\($0 - 1)><button><svg></svg></button></div><div data-truncated-item=\($0) id=tool\($0)><button><svg></svg></button></div>" }.joined())</div></div><div id=finish style="display:flex"><button id=more><svg></svg></button><button id=send>投稿する</button></div></div></form></div></div>
         """
     }
     static func ask(_ first: String = "保存") -> String { "<div id=ask><div role=dialog data-nested><button>\(first)</button><button>破棄</button></div></div>" }

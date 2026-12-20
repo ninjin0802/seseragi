@@ -265,7 +265,7 @@
 [data-app-on] [data-app-choice], [data-app-on] [data-app-choice] * { font: 400 13px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
 [data-app-on] [data-app-choice] > :has(svg):not(:has(span)) { display: none !important }
 [data-app-on] [data-app-choice]:is(:hover, :focus-visible) { background: AccentColor !important; outline: none !important }
-[data-app-on] [data-app-choice]:is(:hover, :focus-visible) * { color: AccentColorText !important }
+[data-app-on] [data-app-choice]:is(:hover, :focus-visible) * { color: white !important }
 
 /* 検索の候補 */
 [data-app-on] [data-app-pick] {

@@ -34,6 +34,7 @@ function dressNew() {
     e.toggleAttribute('data-app-tool', shown);
     e.toggleAttribute('data-app-spare', !shown);
   }
+  tools?.style.setProperty('--app-tools', more ? 4 : items.length);
   const menu = one('menu');
   mark(menu, 'menu');
   all('menuItem').forEach(e => mark(e, 'choice'));

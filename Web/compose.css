@@ -52,6 +52,8 @@
 [data-app-fresh] { color-scheme: light; overflow: hidden !important; --app-sub: color-mix(in srgb, CanvasText 55%, transparent); --app-card: var(--app-light, Canvas) }
 [data-app-fresh][data-app-dark] { color-scheme: dark; --app-card: var(--app-night, Canvas) }
 [data-app-fresh], [data-app-fresh] body { overflow: hidden !important; background-color: var(--app-card) !important }
+/* X は、札の端をこの色へぼかす */
+[data-app-fresh], [data-app-fresh] [data-app-box], [data-app-fresh] [data-app-box] * { --x-bg-modal: var(--app-card) !important; --x-modal-bg: var(--app-card) !important }
 [data-app-fresh] * { scrollbar-width: none }
 [data-app-fresh] [data-app-box], [data-app-fresh] [data-app-box] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; animation: none !important }
 [data-app-fresh] [data-app-box] { position: fixed !important; inset: 0 !important; width: auto !important; max-width: none !important; height: auto !important; transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--app-card) !important }
@@ -73,7 +75,7 @@
 [data-app-fresh] [data-app-form] { gap: 10px !important }
 [data-app-fresh] [data-app-line] { gap: 10px !important; padding-right: 34px }
 [data-app-fresh] [data-app-face], [data-app-fresh] [data-app-face] img, [data-app-fresh] img[data-app-face] { width: 32px !important; height: 32px !important; flex: none; border-radius: 10px !important; clip-path: none !important }
-[data-app-fresh] [data-app-line] > :not([data-app-face]) { padding: 5px 0 0 !important; min-height: 62px }
+[data-app-fresh] [data-app-line] > :not([data-app-face]) { margin-top: -5px !important; padding: 0 !important; min-height: 67px } /* X の入力欄は、この箱の中で 10 px 下がっている。アイコンの中央にそろえる */
 [data-app-fresh] [data-app-line] > :not([data-app-face]) * { font-size: 15px !important; line-height: 22px !important }
 /* 返信先は、短く添えるだけ */
 [data-app-fresh] [data-app-quoted] { zoom: .88; opacity: .75; max-height: 92px; overflow: hidden; padding-right: 34px }
@@ -84,6 +86,8 @@
 [data-app-fresh] [data-app-kit] { flex: 0 1 auto !important; min-width: 0 !important; margin-left: -5px !important; gap: 0 !important }
 [data-app-fresh] [data-app-tools], [data-app-fresh] [data-app-kit] > :not([data-app-tools]) { display: flex !important; flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; border: 0 !important; overflow: visible !important }
 [data-app-fresh] [data-app-tools] [data-app-tool] { display: flex !important; flex: 0 1 28px !important; min-width: 0 !important }
+/* X はこの列を、中身で幅が決まらない箱（container）にしている。幅を渡さないと 0 につぶれる */
+[data-app-fresh] [data-app-tools] { width: calc(var(--app-tools) * 28px) !important }
 [data-app-fresh] [data-app-kit] button { display: flex !important; align-items: center !important; justify-content: center !important; flex: 0 1 28px !important; width: 28px !important; min-width: 0 !important; height: 28px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important }
 [data-app-fresh] [data-app-kit] svg { width: 17px !important; height: 17px !important; color: var(--app-sub) !important }
 [data-app-fresh] [data-app-kit] button:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, CanvasText 7%, transparent) !important }
@@ -94,7 +98,7 @@
 [data-app-fresh] [data-app-choice], [data-app-fresh] [data-app-choice] * { font: 400 13px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
 [data-app-fresh] [data-app-choice] svg { width: 16px !important; height: 16px !important }
 [data-app-fresh] [data-app-choice]:is(:hover, :focus-visible) { background: AccentColor !important; outline: none !important }
-[data-app-fresh] [data-app-choice]:is(:hover, :focus-visible) * { color: AccentColorText !important }
+[data-app-fresh] [data-app-choice]:is(:hover, :focus-visible) * { color: white !important }
 /* 書き始めると「＋」と、文字数の輪が増える。その分の幅を初めから取り、道具のボタンの大きさと位置を変えない */
 [data-app-fresh] [data-app-finish] { flex: none !important; width: 132px !important; margin: 0 !important; gap: 6px !important; align-items: center !important; justify-content: flex-end !important }
 [data-app-fresh] [data-app-finish] > :has([data-app-plus]), [data-app-fresh] [data-app-plus] { transform: none !important; transition: none !important }
