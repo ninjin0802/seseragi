@@ -54,6 +54,8 @@ struct AppTests {
     @Test func refusesOddMessages() {
         #expect(PageMessage(["type": "compose", "replyTo": ""]) == .compose(replyTo: nil))
         #expect(PageMessage(["type": "compose", "replyTo": "1&text=a"]) == nil)
+        #expect(PageMessage(["type": "quote", "id": "1000000000000000001"]) == .quote("1000000000000000001"))
+        #expect(PageMessage(["type": "quote", "id": "1&text=a"]) == nil && PageMessage(["type": "quote", "id": ""]) == nil)
         #expect(PageMessage(["type": "route", "page": "list", "listId": "12"]) == .route(.list, listID: "12"))
         for body: Any in ["text", ["type": "nope"], ["type": "route", "page": "list"], ["type": "route", "page": "evil"],
                           ["type": "selfLinks", "profile": "/a/../b"], ["type": "selfLinks", "profile": "//evil.example"],

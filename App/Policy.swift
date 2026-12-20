@@ -46,6 +46,8 @@ enum PageMessage: Equatable {
     case face(url: String, image: Data)
     case home(HomeTab, names: [String], index: Int)
     case compose(replyTo: String?)
+    /// リポストのボタンを押し込んだ。引用を書き込み欄で開く（仕様 6.4）
+    case quote(String)
     case refresh(quick: Bool), shown
     case peek(name: String?, box: CGRect)
     case health([String: Health], missing: [String])
@@ -95,6 +97,9 @@ enum PageMessage: Equatable {
         case "compose":
             guard let id = body["replyTo"] as? String, id.isEmpty || text("replyTo", "[0-9]{1,20}") != nil else { return nil }
             self = .compose(replyTo: id.isEmpty ? nil : id)
+        case "quote":
+            guard let id = text("id", "[0-9]{1,20}") else { return nil }
+            self = .quote(id)
         case "health":
             guard let raw = body["groups"] as? [String: String], let missing = body["missing"] as? [String],
                   raw.count <= 20, missing.count <= 40, (raw.keys + missing).allSatisfy({ $0.count <= 40 }) else { return nil }

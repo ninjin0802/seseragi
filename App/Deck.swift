@@ -313,7 +313,7 @@ final class Deck {
     var writingColumn: Browser { columns.first { $0.column.kind == .home } ?? columns.first { $0.column.kind == .profile } ?? columns[0] }
 
     /// 書き込み欄を開くだけ。送るのは利用者（仕様 6.4）。返信先なしで、もう開いていれば閉じる
-    func compose(replyTo id: String? = nil) {
+    func compose(replyTo id: String? = nil, quote: String? = nil) {
         let browser = writingColumn
         closeViewer()
         activate(browser)
@@ -321,15 +321,15 @@ final class Deck {
             if let composer {
                 let isHere = browser.composer != nil
                 if await composer.hasDraft() {
-                    if id != nil || !isHere { browser.notice = "書きかけの投稿があります。先に送るか、消してください" }
+                    if id != nil || quote != nil || !isHere { browser.notice = "書きかけの投稿があります。先に送るか、消してください" }
                     return
                 }
                 putAway()
-                if id == nil, isHere { return }
+                if id == nil, quote == nil, isHere { return }
             }
             guard !closed, columns.contains(where: { $0 === browser }) else { return }
             let desk = self.desk ?? makeDesk()
-            desk.open(replyTo: id, zoom: settings.pageZoom, card: paper)
+            desk.open(replyTo: id, quote: quote, zoom: settings.pageZoom, card: paper)
             browser.composer = desk
         }
     }

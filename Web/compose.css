@@ -80,6 +80,9 @@
 /* 返信先は、短く添えるだけ */
 [data-app-fresh] [data-app-quoted] { zoom: .88; opacity: .75; max-height: 92px; overflow: hidden; padding-right: 34px }
 [data-app-fresh] [data-app-spare] { display: none !important }
+/* 引用する投稿も小さく。本文は 3 行まで */
+[data-app-fresh] [data-app-quotecard] { zoom: .88; max-height: 150px; overflow: hidden; border-radius: 12px !important }
+[data-app-fresh] [data-app-quotecard] [dir="auto"] { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden !important }
 [data-app-fresh] [data-app-quoted] :is(img, div:has(> img)) { border-radius: 10px !important; clip-path: none !important }
 /* 道具は小さく等間隔に。右端に送るボタン */
 [data-app-fresh] [data-app-foot] { margin: 0 !important; gap: 8px !important; align-items: center !important; justify-content: space-between !important; height: 28px !important }

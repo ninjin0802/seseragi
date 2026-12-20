@@ -352,6 +352,7 @@ function applyExplore() {
 /** X のメニューをアプリの見た目にする。ボタンやタブから開いたものは、そのすぐ下か上へ置く（仕様 6.5）。中の項目は押さない */
 let opener = null;
 function dress(menu) {
+  pick(menu);
   // 新しい版のメニューは、X がボタンのすぐそばに置く
   if (isNew()) opener = null;
   all('menuItem').forEach(e => e.toggleAttribute('data-app-choice', true));
@@ -542,21 +543,49 @@ let wasSelected = false, refresher, refreshed = 0, touched = -Infinity, driven =
 /** 押したものが、それ自身の動きを持つか。新しい版で投稿の全面にかぶせてあるリンクは数えない */
 const isBusy = target => { const hit = target.closest(INTERACTIVE); return !!hit && !hit.hasAttribute('data-app-sheet'); };
 const postAt = event => IDLE.has(route.page) || event.button !== 0 ? null : event.target.closest?.('[data-app-post]');
+/** 修飾キーなしの左ボタン。リポストのボタンを、クリックでリポスト、長押しと押し込みで引用にする（仕様 6.5） */
+const isPlain = event => !IDLE.has(route.page) && !event.button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+const repostAt = event => isPlain(event) ? around('repost', event.target) : null;
+// X は押した時点でメニューを開くので、ページに渡さない
+const onPointer = event => { if (repostAt(event)) event.stopPropagation(); };
 const onDown = event => {
   glide = null;
   pressed = false;
   clearTimeout(holdTimer);
-  const avatar = event.button === 0 && !event.ctrlKey && faceAt(event);
+  const avatar = event.button === 0 && !event.ctrlKey && faceAt(event), repost = repostAt(event);
   if (avatar) holdTimer = setTimeout(() => peek(avatar), 500);
+  if (repost) { event.stopPropagation(); holdTimer = setTimeout(() => quoteFrom(repost), 500); }
   touched = performance.now(); wasSelected = !!postAt(event)?.contains(document.activeElement);
 };
 const compose = (replyTo = '') => { delete last.compose; send('compose', { replyTo }); };
+// 写真の拡大では、下のボタンも、横の列で開いている投稿も、番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
+const idOf = post => (!post || post.matches('[data-app-viewer] [data-app-opened]') ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
 /** 返信は、一覧の上の書き込み欄で書く（仕様 6.4） */
 function reply(post) {
-  // 写真の拡大では、下のボタンも、横の列で開いている投稿も、番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
-  const id = (!post || post.matches('[data-app-viewer] [data-app-opened]') ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
+  const id = idOf(post);
   if (/^\d{1,20}$/.test(id)) compose(id);
   return !!id;
+}
+/** 引用も同じ欄で書く。ボタンもメニューも押さない（仕様 6.4） */
+function quoteFrom(button) {
+  if (pressed) return; // 長押しのあとの押し込みで、もう一度開かない
+  pressed = true; // 指を離したときのクリックで、リポストしない
+  const id = idOf(around('post', button));
+  if (/^\d{1,20}$/.test(id)) { delete last.quote; send('quote', { id }); }
+}
+/** クリックでのリポスト。そのボタンから開いたメニューの「リポスト」を 1 回だけ押す。1 つに決まらなければ押さずに見せる（仕様 1.3） */
+let wanted = null;
+function pick(menu) {
+  if (!wanted) return;
+  const owner = menu.getAttribute('aria-labelledby');
+  if (owner && wanted.owner && owner !== wanted.owner) return;
+  const fresh = performance.now() - wanted.at < 1500, items = all('repostItem', menu);
+  wanted = null;
+  if (!fresh || items.length !== 1) return;
+  menu.toggleAttribute('data-app-quiet', true);
+  items[0].click();
+  // X が閉じなかったら、見えないまま残さず見せる
+  setTimeout(() => menu.isConnected && menu.removeAttribute('data-app-quiet'), 1000);
 }
 /** 拡大を閉じる。列の上に何かを出す前に、アプリが呼ぶ */
 function shut() {
@@ -566,6 +595,14 @@ function shut() {
 }
 const onClick = event => {
   if (pressed) { pressed = false; event.stopPropagation(); event.preventDefault(); return; }
+  // キーボードからのクリック（detail が 0）は、X のメニューのまま
+  const repost = event.detail > 0 && repostAt(event);
+  if (repost) {
+    event.stopPropagation(); event.preventDefault();
+    // ダブルクリックの 2 回目で取り消さない
+    if (event.detail === 1) { wanted = { at: performance.now(), owner: repost.id }; repost.click(); }
+    return;
+  }
   const button = !IDLE.has(route.page) && event.button === 0 && around('reply', event.target);
   // 投稿の「…」だけは右クリックの場所に開くので、ここでは決めない
   const hit = !IDLE.has(route.page) && event.target.closest?.('button, [data-app-tab]'), owner = hit && around('post', hit), box = hit && hit.getBoundingClientRect();
@@ -620,11 +657,16 @@ function peek(avatar) {
 }
 const onUp = () => clearTimeout(holdTimer);
 // macOS の「調べる」と、長押し中にリンクをつまんで運ぶ動きは止める
-const onPress = event => { if (faceAt(event)) event.preventDefault(); };
-const onDeepPress = event => { const avatar = faceAt(event); if (avatar) peek(avatar); };
+const onPress = event => { if (faceAt(event) || repostAt(event)) event.preventDefault(); };
+const onDeepPress = event => {
+  const avatar = faceAt(event), repost = repostAt(event);
+  if (avatar) peek(avatar);
+  if (repost) { clearTimeout(holdTimer); quoteFrom(repost); }
+};
 const onOut = event => { if (!event.relatedTarget) leave(); };
 const onKey = event => {
   glide = null;
+  wanted = null; // キーボードで開いたメニューは押さない
   touched = performance.now();
   const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.isComposing;
   if (plain && !IDLE.has(route.page) && !one('dialog') && !event.target.closest?.('input, textarea, [contenteditable="true"]')) {
@@ -729,8 +771,10 @@ const playing = () => [document, chatRootOf()].flatMap(e => e ? [...e.querySelec
 /** 利用者が使っている途中か：重なった画面、10 秒以内の操作、選んだ文字、音の出ている動画 */
 const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || playing().some(e => !e.muted);
 /** ms の間、だれもこの列を触っていない（仕様 6.17） */
-const isResting = ms => !isBusyHere() && !glide && performance.now() - Math.max(driven, touched, stirred) >= ms;
-const isPlaying = () => !!playing().length;
+// 開いた札や選んだ文字は見ない。片づけても変わらず、窓を離れると印が残ったままになる
+const isResting = ms => !glide && performance.now() - Math.max(driven, touched, stirred) >= ms;
+/** 片づけを待つ動画。窓が隠れていれば、音のないものは待たない（繰り返す短い動画は止まらない） */
+const isPlaying = () => playing().some(e => !e.muted || !document.hidden);
 const isFree = () => canPull() && !isBusyHere() && !glide && following;
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
 function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒ごとに見るので、わずかな遅れで次の回へずれないようにする
@@ -930,6 +974,7 @@ Promise.resolve(send('hello')).then(guard(reply => {
   sheet.replaceSync(reply.css);
   chatSheet.replaceSync(reply.chat);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet, paints];
+  addEventListener('pointerdown', onPointer, true);
   addEventListener('mousedown', onDown, true);
   addEventListener('click', onClick, true);
   addEventListener('contextmenu', onMenu, true);
