@@ -92,6 +92,14 @@ enum New {
         """
     }
 
+    /// 写真の拡大【確認済：2026-12-20、本物の並び】。一覧の上に重なる
+    static let viewer = """
+    <div id=layer style="position:fixed;inset:0;z-index:50;display:flex"><div id=viewer role=dialog style="position:relative;display:flex;width:100%;height:100%;background:#000"><div style="display:flex;width:100%"><div style="position:relative;display:flex;flex-direction:column;width:100%">
+    <div id=stage style="position:relative;display:flex;flex:1"><div style="display:flex;width:100%"><div style="position:relative;width:100%"><div style="position:absolute;inset:0"><img id=shot style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></div></div></div></div>
+    <div id=foot style="position:relative;height:48px"><div data-theme=dark><div role=group id=deck style="display:flex;height:48px;padding:0 16px"><div data-engagement-action=reply><button id=answer><span><svg></svg></span></button></div><div data-engagement-action=like><button id=heart aria-pressed=true><span style="color:rgb(249,24,128)"><svg></svg></span></button></div><button id=share><span><svg></svg></span></button></div></div></div>
+    <div id=shut style="position:absolute;top:0;left:0;width:60px;height:60px"><button id=x><svg data-icon=icon-close-md></svg></button></div><div id=dots style="position:absolute;top:0;right:0;width:60px;height:60px"><button id=menu><svg></svg></button></div></div></div></div></div>
+    """
+
     /// 書き込みの札。X はホームの上に重ねて出す。道具は、1 つごとに「もっと見る」（data-truncator）が付く
     static func compose(quoted: Bool = false, text: String = "", tools: Int = 2) -> String {
         """

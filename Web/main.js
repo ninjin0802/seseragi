@@ -24,10 +24,11 @@ function clearMarks() {
   root.removeAttribute('data-app-on');
   root.removeAttribute('data-app-dark');
   root.removeAttribute('data-app-dressed');
+  root.removeAttribute('data-app-bare');
   root.removeAttribute('data-app-veil');
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
-    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout']) {
+    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout', 'viewer', 'stage', 'dockbar', 'deck', 'knob']) {
     for (const e of document.querySelectorAll(`[data-app-${name}]`)) e.removeAttribute(`data-app-${name}`);
   }
 }
@@ -401,7 +402,7 @@ const sendTheme = () => {
 };
 
 /** X の色だけが変わったとき（夜になった、など） */
-const themeWatch = new MutationObserver(() => guard(() => { if (!turning && (route.page === 'chat' || !IDLE.has(route.page))) sendTheme(); })());
+const themeWatch = new MutationObserver(() => guard(() => { if (route.page === 'raw') dressRaw(); else if (!turning && (route.page === 'chat' || !IDLE.has(route.page))) sendTheme(); })());
 
 function applyFrame() {
   clearTimeout(pending);
@@ -464,9 +465,16 @@ const guard = work => (...args) => {
   }
 };
 
+/** 記事や設定など、並びを作り変えない画面。X のメニューを隠し、地の色と書体だけをそろえる（仕様 6.2） */
+function dressRaw() {
+  hideNav();
+  root.toggleAttribute('data-app-bare', isNew());
+  if (isNew()) root.toggleAttribute('data-app-dark', !!isDark());
+}
+
 const watcher = new MutationObserver(guard(records => {
   const moved = checkRoute();
-  if (route.page === 'raw') hideNav();
+  if (route.page === 'raw') dressRaw();
   if (route.page === 'chat') dressChat();
   if (IDLE.has(route.page)) return;
   // 読み込みが遅くて「壊れた」としただけなら、投稿が並んだ時点で元に戻す
@@ -510,8 +518,8 @@ const onDown = event => {
 const compose = (replyTo = '') => { delete last.compose; send('compose', { replyTo }); };
 /** 返信は、一覧の上の書き込み欄で書く（仕様 6.4） */
 function reply(post) {
-  // 開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
-  const id = (post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
+  // 写真の拡大では、投稿の番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
+  const id = (!post ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
   if (/^\d{1,20}$/.test(id)) compose(id);
   return !!id;
 }
@@ -593,7 +601,7 @@ const onKey = event => {
 const paints = new CSSStyleSheet();
 const paint = () => {
   const [light, night] = config.paper ?? [];
-  paints.replaceSync(light ? `[data-app-on] { --app-light: ${light}; --app-night: ${night} }` : '');
+  paints.replaceSync(light ? `:is([data-app-on], [data-app-bare]) { --app-light: ${light}; --app-night: ${night} }` : '');
   root.toggleAttribute('data-app-wall', !!config.wall);
 };
 
@@ -866,5 +874,6 @@ Promise.resolve(send('hello')).then(guard(reply => {
   watcher.observe(document, { childList: true, subtree: true });
   themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   checkRoute();
+  if (route.page === 'raw') dressRaw();
   if (!IDLE.has(route.page)) { all('row').forEach(applyRow); applyChrome(); applyFrame(); }
 }));

@@ -1,12 +1,15 @@
 /* main.js が付けた印（data-app-*）だけを使う。行の position・transform・top には触らない（仕様 7.2） */
-[data-app-on] {
-  color-scheme: light; --app-paper: var(--app-light, Canvas); --app-bar: var(--app-paper); --app-frost: none;
+:is([data-app-on], [data-app-bare]) {
+  color-scheme: light; --app-paper: var(--app-light, Canvas); --app-card: color-mix(in srgb, var(--app-paper) 45%, white); --app-bar: var(--app-paper); --app-frost: none;
   --app-line: color-mix(in srgb, CanvasText 11%, transparent);
   --app-sub: color-mix(in srgb, CanvasText 55%, transparent);
 }
-[data-app-on][data-app-dark] { color-scheme: dark; --app-paper: var(--app-night, Canvas) }
+:is([data-app-on], [data-app-bare])[data-app-dark] { color-scheme: dark; --app-paper: var(--app-night, Canvas); --app-card: color-mix(in srgb, var(--app-paper) 92%, white) }
+/* 新しい版の X は、どの面の色もこの値から決める。まだ組み直していない札や画面も、これで同じ紙になる */
+:is([data-app-on], [data-app-bare]) { --x-bg-modal: var(--app-card) !important; --x-bg-sheets: var(--app-card) !important; --x-font-brand: system-ui !important }
+:is([data-app-on]:not([data-app-wall]), [data-app-bare]) { --x-bg-primary: var(--app-paper) !important }
 /* X は html にも地の色を塗り、html も body も高さは 1 画面ぶん。body だけだと、下へ送ったときに途中で切れる */
-[data-app-on], [data-app-on] body { background-color: var(--app-paper) !important }
+:is([data-app-on], [data-app-bare]), :is([data-app-on], [data-app-bare]) body { background-color: var(--app-paper) !important }
 /* 写真の背景。写真は外枠が後ろに敷き、ページは透かすだけ（仕様 6.14） */
 [data-app-on][data-app-wall] { --app-bar: color-mix(in srgb, Canvas 70%, transparent); --app-frost: blur(28px) saturate(1.6) }
 [data-app-on][data-app-wall], [data-app-on][data-app-wall] body { background: transparent !important }
@@ -381,12 +384,11 @@
 [data-app-now][data-app-on] [data-app-talk] { padding: 0 14px 8px 12px !important; gap: 6px !important }
 [data-app-now][data-app-on] [data-app-talk] > * { flex: 1 1 0; justify-content: center }
 [data-app-now][data-app-on] [data-app-talk] [data-app-chip] { width: 100% !important; height: 28px !important }
-/* 人物の札。プロフィールの上の部分と同じ並びを、小さくしたもの。紙の色の割合は Backdrop.card と同じ */
+/* 人物の札。プロフィールの上の部分と同じ並びを、小さくしたもの。紙の色（--app-card）の割合は Backdrop.card と同じ */
 [data-app-now][data-app-on] [data-app-vcard2] {
-  --app-card: color-mix(in srgb, var(--app-paper) 45%, white); box-sizing: border-box; padding: 6px !important; border: 0 !important; border-radius: 18px !important; overflow: hidden !important;
+  box-sizing: border-box; padding: 6px !important; border: 0 !important; border-radius: 18px !important; overflow: hidden !important;
   background: var(--app-card) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 20%, transparent), 0 10px 30px rgb(0 0 0 / .18) !important;
 }
-[data-app-now][data-app-on][data-app-dark] [data-app-vcard2] { --app-card: color-mix(in srgb, var(--app-paper) 92%, white) }
 [data-app-now][data-app-on] [data-app-vcard2] div { background-color: transparent !important }
 [data-app-now][data-app-on] [data-app-vcard2] > :has([data-app-vbody]) { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important }
 [data-app-now][data-app-on] [data-app-vcard2], [data-app-now][data-app-on] [data-app-vcard2] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
@@ -417,3 +419,25 @@
 [data-app-now][data-app-on] [data-app-vcard2] [data-app-stats2] > * { margin: 0 !important; padding: 6px 10px }
 /* 共通のフォロワー */
 [data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]), [data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]) * { font-size: 11px !important; line-height: 15px !important; color: var(--app-sub) !important }
+/* 写真と動画の拡大。黒い幕をやめ、一覧をすりガラスで奥へ下げて、写真だけを浮かべる */
+[data-app-now][data-app-on] [data-app-viewer] { background: color-mix(in srgb, var(--app-paper) 78%, transparent) !important; backdrop-filter: blur(30px) saturate(1.6) !important }
+[data-app-now][data-app-on] [data-app-stage] { flex: none !important; height: 100% !important }
+[data-app-now][data-app-on] [data-app-stage] :has(> img) { display: grid !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 54px 12px 64px !important; box-sizing: border-box !important }
+[data-app-now][data-app-on] [data-app-stage] img { position: static !important; width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100% !important; border-radius: 12px !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 16%, transparent), 0 12px 34px rgb(0 0 0 / .24) !important }
+[data-app-now][data-app-on] [data-app-dockbar] { position: absolute !important; z-index: 3; inset: auto 0 14px !important; height: auto !important; pointer-events: none; background: none !important }
+[data-app-now][data-app-on] [data-app-dockbar] * { border-color: transparent !important }
+[data-app-now][data-app-on] [data-app-dockbar] :has([data-app-deck]) { height: auto !important; padding: 0 !important; background: none !important }
+[data-app-now][data-app-on] [data-app-deck], [data-app-now][data-app-on] [data-app-knob] button, [data-app-now][data-app-on] [data-app-stage] button:has(> svg, > span > svg) {
+  background: color-mix(in srgb, var(--app-card) 80%, transparent) !important; backdrop-filter: blur(20px) saturate(1.8) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 18%, transparent), 0 3px 12px rgb(0 0 0 / .16) !important;
+}
+[data-app-now][data-app-on] [data-app-deck] { pointer-events: auto; width: max-content !important; height: 36px !important; margin: 0 auto !important; padding: 0 5px !important; gap: 0 !important; border-radius: 18px !important; align-items: center !important }
+[data-app-now][data-app-on] [data-app-deck] > *, [data-app-now][data-app-on] [data-app-deck] > * div { flex: none !important; width: auto !important; height: 30px !important; margin: 0 !important }
+[data-app-now][data-app-on] [data-app-deck] :is(button, a, button > span, a > span) { width: auto !important; height: 30px !important }
+[data-app-now][data-app-on] [data-app-deck] :is(button, a) > span { padding: 0 10px !important; border-radius: 15px !important; font-size: 11px !important }
+[data-app-now][data-app-on] [data-app-deck] svg { width: 16px !important; height: 16px !important }
+/* X はこの列だけ、いつも暗い色で描く。押した印（いいね済みなど）の色は残す */
+[data-app-now][data-app-on] [data-app-deck] :is(button:not([aria-pressed="true"]), a), [data-app-now][data-app-on] [data-app-deck] :is(button:not([aria-pressed="true"]), a) * { color: var(--app-sub) !important }
+[data-app-now][data-app-on] [data-app-deck] :is(button, a):hover > span { background: color-mix(in srgb, CanvasText 8%, transparent) !important }
+[data-app-now][data-app-on] [data-app-knob] button { width: 28px !important; min-width: 0 !important; height: 28px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 14px !important; display: flex !important; align-items: center !important; justify-content: center !important }
+[data-app-now][data-app-on] [data-app-knob] svg { width: 14px !important; height: 14px !important }
+[data-app-now][data-app-on] [data-app-viewer] :is([data-app-knob], [data-app-stage]) button:has(svg) * { color: CanvasText !important }

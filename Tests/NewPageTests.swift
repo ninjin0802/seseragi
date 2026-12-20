@@ -61,6 +61,29 @@ struct NewPageTests {
         #expect(try await b.js("return getComputedStyle(document.documentElement).backgroundColor") as? String == "rgba(0, 0, 0, 0)")
     }
 
+    /// X が足した知らないタブも、公式の見た目のままにしない
+    @Test(arguments: [("/sample_user_1/all", "profile"), ("/sample_user_1/brand-new_tab", "profile"), ("/i/communities/1000000000000000001", "people"), ("/i/lists/1000000000000000001/members", "people")])
+    func unknownTabsAreOursToo(_ path: String, _ page: String) async throws {
+        let b = try await ready(path, New.page([New.tweet(0)]))
+        #expect(try await b.count("[data-app-on=\(page)]") == 1)
+        #expect(try await b.count("[data-app-post]") == 1)
+    }
+
+    /// 記事や設定は並びに触らず、色と書体だけをそろえる。ログインの画面には何もしない
+    @Test func otherPagesTakeOnlyTheColors() async throws {
+        let ask = "const s = getComputedStyle(document.documentElement); return [getComputedStyle(document.body).backgroundColor, s.getPropertyValue('--x-bg-primary').trim() && 'set', s.getPropertyValue('--x-font-brand').trim()]"
+        let paper: [String: Any] = ["paper": ["rgb(230 240 250)", "rgb(20 30 40)"]]
+        let b = try await ready("/settings/account", New.page([New.tweet(0)], theme: "light"), paper)
+        #expect(try await b.js(ask) as? [String] == ["rgb(230, 240, 250)", "set", "system-ui"])
+        #expect(try await b.count("[data-app-on], [data-app-post], [data-app-hide]") == 0)
+        _ = try await b.js("document.documentElement.dataset.theme = 'dark'")
+        for _ in 0..<60 where try await b.count("[data-app-dark]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect((try await b.js(ask) as? [String])?.first == "rgb(20, 30, 40)")
+        _ = try await b.js("history.pushState(null, '', '/login'); document.body.append('')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-bare], [data-app-dark]") == 0)
+    }
+
     /// 下へ送っても、地の色が途中で切れない。計算上の色ではなく、描かれた画素を見る
     @Test(arguments: ["light", "dark"]) func backdropReachesTheWholePage(_ theme: String) async throws {
         let b = try await ready("/home", New.page([New.tweet(0)], before: "<div style='height:3000px'></div>", theme: theme), ["paper": ["rgb(255 0 0)", "rgb(255 0 0)"]])
@@ -543,6 +566,22 @@ struct NewPageTests {
             #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(); return at('cardnames').left >= at('cardface').right && at('follow').bottom <= at('cardnames').top + 5 && at('follow').right <= at('card').right") as? Bool == true)
         }
         #expect(try await b.js("return document.querySelector('#follow').hasAttribute('data-app-solid')") as? Bool == true)
+    }
+
+    /// 写真の拡大。黒い幕をなくし、写真はボタンにかぶらず、返信はこちらの書き込み欄で開く
+    @Test func thePhotoViewerIsOurs() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light"))
+        try await b.js("history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#shot').src = URL.createObjectURL(new Blob(['<svg xmlns=\"http:' + '//www.w3.org/2000/svg\" width=\"900\" height=\"1600\"><rect width=\"900\" height=\"1600\" fill=\"teal\"/></svg>'], { type: 'image/svg+xml' }))", ["html": New.viewer])
+        for _ in 0..<60 where try await b.count("[data-app-viewer]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        for (name, ids) in [("viewer", ["viewer"]), ("stage", ["stage"]), ("dockbar", ["foot"]), ("deck", ["deck"]), ("knob", ["shut", "dots"])] { #expect(try await b.marked(name) == ids, "\(name)") }
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).backgroundColor") as? String != "rgb(0, 0, 0)")
+        #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(), p = at('shot'); return p.top >= at('x').bottom && p.bottom <= at('deck').top && p.left >= 0 && p.right <= innerWidth") as? Bool == true)
+        // いいね済みの色は残す
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
+        try await b.js("document.querySelector('#answer').click()")
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+        #expect(try await b.count("[data-app-on=home]") == 1)
     }
 
     /// 中身がまだの札や、ほかの板には触らない

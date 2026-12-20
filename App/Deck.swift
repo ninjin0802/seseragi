@@ -462,7 +462,7 @@ private struct ColumnHeader: View {
         HStack(spacing: 4) { Text(name); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary) }.contentShape(.rect)
     }
 
-    private static let people = ["following": "フォロー中", "followers": "フォロワー", "verified_followers": "認証済みのフォロワー", "followers_you_follow": "知り合いのフォロワー", "retweets": "リポスト", "quotes": "引用", "likes": "いいね", "bookmarks": "ブックマーク", "history": "ブックマーク"]
+    private static let people = ["following": "フォロー中", "followers": "フォロワー", "verified_followers": "認証済みのフォロワー", "followers_you_follow": "知り合いのフォロワー", "retweets": "リポスト", "quotes": "引用", "likes": "いいね", "bookmarks": "ブックマーク", "history": "ブックマーク", "members": "メンバー", "communities": "コミュニティ"]
 
     private var name: String {
         switch browser.page {
