@@ -435,7 +435,8 @@
 [data-app-now][data-app-on] [data-app-deck] :is(button, a, button > span, a > span) { width: auto !important; height: 30px !important }
 [data-app-now][data-app-on] [data-app-deck] :is(button, a) > span { padding: 0 10px !important; border-radius: 15px !important; font-size: 11px !important }
 [data-app-now][data-app-on] [data-app-deck] svg { width: 16px !important; height: 16px !important }
-/* X はこの列だけ、いつも暗い色で描く。押した印（いいね済みなど）の色は残す */
+/* X はこの列だけ、いつも暗い色で描く。明るさは全体に合わせ、押した印（いいね済みなど）の色は残す */
+[data-app-now][data-app-on] [data-app-dockbar] * { color-scheme: inherit !important }
 [data-app-now][data-app-on] [data-app-deck] :is(button:not([aria-pressed="true"]), a), [data-app-now][data-app-on] [data-app-deck] :is(button:not([aria-pressed="true"]), a) * { color: var(--app-sub) !important }
 [data-app-now][data-app-on] [data-app-deck] :is(button, a):hover > span { background: color-mix(in srgb, CanvasText 8%, transparent) !important }
 [data-app-now][data-app-on] [data-app-knob] button { width: 28px !important; min-width: 0 !important; height: 28px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 14px !important; display: flex !important; align-items: center !important; justify-content: center !important }

@@ -576,6 +576,9 @@ struct NewPageTests {
         for (name, ids) in [("viewer", ["viewer"]), ("stage", ["stage"]), ("dockbar", ["foot"]), ("deck", ["deck"]), ("knob", ["shut", "dots"])] { #expect(try await b.marked(name) == ids, "\(name)") }
         #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).backgroundColor") as? String != "rgb(0, 0, 0)")
         #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(), p = at('shot'); return p.top >= at('x').bottom && p.bottom <= at('deck').top && p.left >= 0 && p.right <= innerWidth") as? Bool == true)
+        // X が帯だけ暗い色で描いても、白い帯に白いアイコンを置かない
+        let ink = { (id: String) in try await b.js("return getComputedStyle(document.querySelector('\(id) svg')).color.match(/[\\d.]+/g).slice(0, 3).join()") as? String }
+        #expect(try await ink("#share") == ink("#x"))
         // いいね済みの色は残す
         #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
         try await b.js("document.querySelector('#answer').click()")
