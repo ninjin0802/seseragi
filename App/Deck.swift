@@ -3,7 +3,7 @@ import SwiftUI
 
 struct Column: Codable, Identifiable, Equatable {
     /// 最初に開く画面。左端の列の項目（Browser.Target）と、リスト 1 つ
-    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile }
+    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile, chat }
     static let widths = 320.0...600.0
 
     var id = UUID()
@@ -21,6 +21,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .search: detail.flatMap { $0.hasPrefix("/search?") && URL(string: "https://x.com" + $0) != nil ? $0 : nil } ?? "/explore"
         case .trends: "/explore/tabs/trending"
         case .profile: own ?? "/home"
+        case .chat: "/i/chat"
         case .lists: "/home" // 直接読み込むと X が止まる。開いてからたどる（仕様 6.3）
         }
     }
@@ -33,6 +34,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .list: page == .list
         case .search, .trends: page == .explore
         case .profile: page == .profile
+        case .chat: page == .chat
         }
     }
 
@@ -42,7 +44,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .search, .trends: path == "/explore" || path.hasPrefix("/explore/")
         case .notifications: path.hasPrefix("/notifications")
         case .lists: own.map { path == $0 + "/lists" } ?? false
-        case .home, .list, .profile: path == self.path(own: own)
+        case .home, .list, .profile, .chat: path == self.path(own: own)
         }
     }
 
@@ -53,6 +55,34 @@ struct Column: Codable, Identifiable, Equatable {
         let scale = max(1, room / max(1, widths.reduce(0, +)))
         return widths.map { $0 * scale }
     }
+}
+
+/// 見出しを引いて、持ち上げている列。放すまで列の並びは変えず、位置だけをずらす
+struct Lift: Equatable {
+    let id: Browser.ID, from: Int, widths: [Double]
+    /// 持ち上げてからの、指と、横送りの動き
+    var pull = 0.0, scrolled = 0.0
+    var isHeld = true
+
+    /// 隣の半分を越えるごとに、1 つ先へ。いちばん左には置けない
+    var to: Int {
+        let step = pull + scrolled < 0 ? -1 : 1
+        var to = from, rest = abs(pull + scrolled)
+        while to + step > 0, to + step < widths.count, rest > widths[to + step] / 2 { to += step; rest -= widths[to] }
+        return to
+    }
+
+    /// i 番目の列の、元の位置からのずれ
+    func offset(_ i: Int) -> Double {
+        if i != from { return i > from && i <= to ? -widths[from] : i < from && i >= to ? widths[from] : 0 }
+        guard isHeld else { return slot - widths[..<from].reduce(0, +) }
+        // 置けない所まで引いたら、重くする
+        let low = -widths[1..<from].reduce(0, +), high = widths[(from + 1)...].reduce(0, +), offset = pull + scrolled, held = min(max(offset, low), high)
+        return held + (offset - held) / 5
+    }
+
+    /// 空いている場所の左端
+    var slot: Double { (to > from ? widths[...to].reduce(0, +) - widths[from] : widths[..<to].reduce(0, +)) }
 }
 
 @Observable
@@ -83,6 +113,7 @@ final class Deck {
         columns = all
         all.forEach { $0.deck = self }
         settings.changed = { [weak self] in self?.columns.forEach { $0.applySettings() } }
+        settings.painted = { [weak self] in self?.columns.forEach { $0.paint() } }
         mutes.changed = { [weak self] in self?.columns.forEach { $0.pushConfig() } }
     }
 
@@ -146,17 +177,9 @@ final class Deck {
     }
 
     func move(_ browser: Browser, by step: Int) {
-        guard canMove(browser, by: step), let i = columns.firstIndex(where: { $0 === browser }) else { return }
-        columns.swapAt(i, i + step)
+        guard step != 0, canMove(browser, by: step), let i = columns.firstIndex(where: { $0 === browser }) else { return }
+        columns.insert(columns.remove(at: i), at: i + step)
         save()
-    }
-
-    /// 見出しを offset だけ引いた。引いた側の隣の半分を越えていたら入れ替え、動いた分を返す
-    func drag(_ browser: Browser, by offset: Double, _ widths: [Double]) -> Double {
-        let step = offset < 0 ? -1 : 1
-        guard canMove(browser, by: step), let next = columns.firstIndex(where: { $0 === browser }).map({ $0 + step }), widths.indices.contains(next), abs(offset) > widths[next] / 2 else { return 0 }
-        move(browser, by: step)
-        return Double(step) * widths[next]
     }
 
     /// i 番目の右の境目を動かす。窓を埋めているときは、隣と分け合う
@@ -245,8 +268,17 @@ final class Deck {
 /// 2 つ以上の列。入りきらなければ横に送る
 struct DeckView: View {
     let deck: Deck
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start: [Double]?
-    @State private var dragged: (id: Browser.ID, offset: Double, passed: Double)?
+    @State private var lift: Lift?
+    @State private var origin = 0.0
+    @State private var scroll = ScrollPosition()
+    @State private var scrolled = 0.0
+    /// 端まで引いている間の、横送りの速さ
+    @State private var drift = 0.0
+    @GestureState private var isPulling = false
+
+    private var settling: Animation? { reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.16) }
 
     var body: some View {
         GeometryReader { space in
@@ -255,29 +287,61 @@ struct DeckView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
                         ForEach(Array(deck.columns.enumerated()), id: \.element.id) { i, browser in
-                            let isDragged = dragged?.id == browser.id
+                            let isLifted = lift?.id == browser.id, isHeld = isLifted && lift?.isHeld == true
                             VStack(spacing: 0) {
-                                ColumnHeader(deck: deck, browser: browser).gesture(reorder(browser, widths))
+                                ColumnHeader(deck: deck, browser: browser, isHeld: isHeld)
+                                    .gesture(reorder(browser, widths, in: space.frame(in: .global)))
                                 ColumnView(browser: browser)
                             }
                             .frame(width: widths[i], height: space.size.height)
-                            .background(Color(nsColor: .textBackgroundColor))
+                            .background(Paper())
+                            .clipShape(.rect(cornerRadius: isHeld ? 14 : 0))
                             .overlay(alignment: .trailing) {
-                                if i < deck.columns.count - 1 || !fills { edge(i, scale: widths[i] / stored[i], fills: fills) }
+                                if lift == nil, i < deck.columns.count - 1 || !fills { edge(i, scale: widths[i] / stored[i], fills: fills) }
                             }
-                            .shadow(color: .black.opacity(isDragged ? 0.25 : 0), radius: 16)
-                            .offset(x: isDragged ? dragged!.offset : 0)
-                            .zIndex(isDragged ? 1 : 0)
+                            .background { RoundedRectangle(cornerRadius: isHeld ? 14 : 0).fill(Color(nsColor: .textBackgroundColor)).shadow(color: .black.opacity(isHeld ? 0.28 : 0), radius: 22, y: 8) }
+                            .scaleEffect(isHeld && !reduceMotion ? 0.965 : 1)
+                            .animation(settling, value: isHeld)
+                            .offset(x: lift?.offset(i) ?? 0)
+                            .animation(isHeld ? nil : settling, value: lift?.offset(i))
+                            .zIndex(isLifted ? 1 : 0)
                             .id(browser.id)
                         }
                     }
+                    .background(alignment: .topLeading) { if let lift { slot(lift) } }
                     .scrollTargetLayout()
                 }
                 .scrollTargetBehavior(.viewAligned)
+                .scrollPosition($scroll)
+                .onScrollGeometryChange(for: Double.self) { $0.contentOffset.x } action: { before, now in
+                    scrolled = now
+                    if lift?.isHeld == true { lift?.scrolled += now - before }
+                }
                 .scrollDisabled(fills)
-                .onChange(of: deck.active.id) { withAnimation(.snappy(duration: 0.25)) { scroller.scrollTo(deck.active.id) } }
+                .onChange(of: deck.active.id) { if lift == nil { withAnimation(.snappy(duration: 0.25)) { scroller.scrollTo(deck.active.id) } } }
+                .onChange(of: isPulling) { if !isPulling { drop(in: space.size.width) } }
+                .sensoryFeedback(.alignment, trigger: lift?.to) { $0 != nil && $1 != nil }
+                .task(id: drift) {
+                    let end = max(0, widths.reduce(0, +) - space.size.width)
+                    while drift != 0, !Task.isCancelled {
+                        scroll.scrollTo(x: min(max(scrolled + drift, 0), end))
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                }
             }
         }
+    }
+
+    /// 放したら入る場所
+    private func slot(_ lift: Lift) -> some View {
+        RoundedRectangle(cornerRadius: 14)
+            .fill(.primary.opacity(0.05))
+            .strokeBorder(.primary.opacity(0.08))
+            .padding(6)
+            .frame(width: lift.widths[lift.from])
+            .offset(x: lift.slot)
+            .animation(settling, value: lift.slot)
+            .accessibilityHidden(true)
     }
 
     private func edge(_ i: Int, scale: Double, fills: Bool) -> some View {
@@ -296,22 +360,47 @@ struct DeckView: View {
             .accessibilityHidden(true)
     }
 
-    /// 見出しを引く。隣の半分を越えたら入れ替える
-    private func reorder(_ browser: Browser, _ widths: [Double]) -> some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+    /// 見出しを引く
+    private func reorder(_ browser: Browser, _ widths: [Double], in frame: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .updating($isPulling) { _, isPulling, _ in isPulling = true }
             .onChanged { drag in
-                guard !deck.isPinned(browser) else { return }
-                var passed = dragged?.passed ?? 0
-                passed += deck.drag(browser, by: drag.translation.width - passed, widths)
-                dragged = (browser.id, drag.translation.width - passed, passed)
-                deck.activate(browser)
+                if lift == nil, !deck.isPinned(browser), let i = deck.columns.firstIndex(where: { $0 === browser }) {
+                    lift = Lift(id: browser.id, from: i, widths: widths)
+                    origin = drag.translation.width // 前の列が収まるのを待つ間に、もう引いていることがある
+                    deck.activate(browser)
+                }
+                guard lift?.id == browser.id, lift?.isHeld == true else { return }
+                lift?.pull = drag.translation.width - origin
+                let x = drag.location.x, reach = 48.0
+                let speed = x < frame.minX + reach ? x - frame.minX - reach : max(0, x - frame.maxX + reach)
+                drift = (min(max(speed, -reach), reach) / 4).rounded()
             }
-            .onEnded { _ in withAnimation(.snappy(duration: 0.2)) { dragged = nil } }
+    }
+
+    /// 空いた場所へ滑らせ、着いてから並びを変える。見た目の位置は変わらない。隠れる所なら、同時に送る
+    private func drop(in room: Double) {
+        drift = 0
+        guard let held = lift, held.isHeld else { return }
+        withAnimation(settling) {
+            lift?.isHeld = false
+            let seen = max(min(scrolled, held.slot), held.slot + held.widths[held.from] - room)
+            if seen != scrolled { scroll.scrollTo(x: seen) }
+        } completion: {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                if let browser = deck.columns.first(where: { $0.id == held.id }) { deck.move(browser, by: held.to - held.from) }
+                lift = nil
+            }
+        }
     }
 }
 
 private struct ColumnHeader: View {
     let deck: Deck, browser: Browser
+    let isHeld: Bool
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let isActive = deck.active === browser
@@ -335,6 +424,7 @@ private struct ColumnHeader: View {
         .padding(.leading, 14).padding(.trailing, 8)
         .frame(height: 34)
         .contentShape(.rect)
+        .pointerStyle(deck.isPinned(browser) ? nil : isHeld ? .grabActive : .grabIdle)
         .onTapGesture { deck.activate(browser); browser.focusPage() }
         .overlay(alignment: .bottom) { Color.primary.opacity(0.1).frame(height: 1) }
     }
@@ -343,8 +433,9 @@ private struct ColumnHeader: View {
         if browser.isReady, browser.page == .home {
             Menu { HomeChoices(browser: browser) } label: { chosen(browser.tabTitle) }
         } else if browser.isReady, browser.page == .list {
-            Menu { ListChoices(browser: browser) } label: { chosen(browser.listTitle) }
-        } else if browser.page != .login, !browser.column.isStart(browser.page) {
+            // Menu は押した瞬間に開き、見出しを引けなくなる。離したときに開く
+            Button { NSHostingMenu(rootView: ListChoices(browser: browser, openSettings: openSettings)).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) } label: { chosen(browser.listTitle) }
+        } else if browser.page != .login, !browser.isAtStart {
             HStack(spacing: 5) {
                 Button(root) { browser.goToStart() }.foregroundStyle(.secondary).help("\(root)に戻る").fixedSize()
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -363,6 +454,7 @@ private struct ColumnHeader: View {
         case .search: "検索"
         case .trends: "トレンド"
         case .profile: "プロフィール"
+        case .chat: "DM"
         }
     }
 
@@ -382,6 +474,7 @@ private struct ColumnHeader: View {
         case .search: browser.word ?? (browser.column.kind == .trends ? "話題" : "検索")
         case .profile: browser.path.split(separator: "/").first.map { "@" + $0 } ?? "プロフィール"
         case .post: "ポスト"
+        case .chat: browser.path == "/i/chat" ? "DM" : "会話"
         case .people: Self.people[browser.path.split(separator: "/").last.map(String.init) ?? ""] ?? "アカウント"
         case .editor: "プロフィールを編集"
         case .login: "ログイン"

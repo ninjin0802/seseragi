@@ -123,8 +123,34 @@ struct AppTests {
         #expect(Column(kind: .trends).starts(at: "/explore/tabs/news", own: nil) && !Column(kind: .trends).starts(at: "/search", own: nil))
         #expect(Column(kind: .profile).starts(at: "/me", own: "/me") && !Column(kind: .profile).starts(at: "/me/status/1", own: "/me") && !Column(kind: .lists).starts(at: "/me", own: "/me"))
         #expect(Column(kind: .trends).path(own: nil) == "/explore/tabs/trending" && Browser.Target.allCases.allSatisfy { Column.Kind(rawValue: $0.rawValue) != nil })
+        #expect(Column(kind: .chat).path(own: nil) == "/i/chat" && Column(kind: .chat).starts(at: "/i/chat", own: nil) && !Column(kind: .chat).starts(at: "/i/chat/1-2", own: nil))
+        #expect(needsBack(.chat, path: "/i/chat/1-2", own: nil) && !needsBack(.chat, path: "/i/chat", own: nil))
         #expect(Column(kind: .profile).path(own: "/sample_user_1") == "/sample_user_1" && Column(kind: .profile).path(own: nil) == "/home")
         #expect(Column.fit([300, 600], in: 1800) == [600, 1200] && Column.fit([300, 600], in: 500) == [300, 600])
+    }
+
+    /// どこまで引いても、行き先は範囲の中で、列は重ならず、放した見た目と入れ替えた後の並びが一致する
+    @Test func liftedColumnLandsWhereTheGapIs() {
+        let id = ObjectIdentifier(Settings.self), widths = [300.0, 400, 500, 350]
+        #expect(Lift(id: id, from: 2, widths: widths, pull: -200).to == 2 && Lift(id: id, from: 2, widths: widths, pull: -201).to == 1)
+        #expect(Lift(id: id, from: 1, widths: widths, pull: 200, scrolled: 51).to == 2 && Lift(id: id, from: 3, widths: widths, pull: -9999).to == 1)
+        for from in 1..<4 {
+            var before = 1
+            for pull in stride(from: -2000.0, through: 2000, by: 7) {
+                var lift = Lift(id: id, from: from, widths: widths, pull: pull)
+                #expect((1..<4).contains(lift.to) && lift.to >= before)
+                before = lift.to
+                lift.isHeld = false
+                var order = Array(widths.indices)
+                order.insert(order.remove(at: from), at: lift.to)
+                var x = 0.0
+                for i in order {
+                    #expect(abs(widths[..<i].reduce(0, +) + lift.offset(i) - x) < 0.001)
+                    if i == from { #expect(abs(lift.slot - x) < 0.001) }
+                    x += widths[i]
+                }
+            }
+        }
     }
 
     @Test func columnsCanBeRearrangedAndComeBack() async throws {
@@ -140,11 +166,8 @@ struct AppTests {
         deck.move(deck.columns[1], by: -1); deck.move(deck.columns[0], by: 1); deck.remove(deck.columns[0])
         try await Task.sleep(for: .milliseconds(50))
         #expect(deck.columns.map(\.column.kind) == [.home, .list, .notifications])
-        // 見出しを引く。右端から左へ、左から右端へ、端を越えても落ちない
-        let last = deck.columns[2], widths = [300.0, 400, 500]
-        #expect(deck.drag(last, by: -150, widths) == 0 && deck.drag(last, by: -250, widths) == -400 && deck.columns[1] === last)
-        #expect(deck.drag(last, by: -9999, widths) == 0 && deck.drag(last, by: 300, widths) == 500 && deck.columns[2] === last)
-        #expect(deck.drag(last, by: 9999, widths) == 0 && deck.drag(last, by: -9999, []) == 0 && deck.drag(deck.columns[0], by: 9999, widths) == 0)
+        deck.move(deck.columns[2], by: -9999); deck.move(deck.columns[1], by: 9999)
+        #expect(deck.columns.map(\.column.kind) == [.home, .list, .notifications])
         // 窓を埋めているときは隣と分け合い、下限で止まる
         deck.resize(0, from: [360, 360, 360], by: 100, shared: true)
         #expect(deck.columns.map(\.column.width) == [400, 320, 360])
@@ -217,14 +240,14 @@ struct AppTests {
 
     /// 仕様 1.3・4.2・12.4：書いてはいけないもの
     @Test func webFilesKeepTheRules() {
-        let files = [("markers", "js"), ("mute", "js"), ("modern", "js"), ("main", "js"), ("compose", "js"), ("style", "css"), ("compose", "css"), ("peek", "js"), ("peek", "css")].map { ($0.0, webFile($0.0, $0.1)) }
+        let files = [("markers", "js"), ("mute", "js"), ("modern", "js"), ("main", "js"), ("compose", "js"), ("style", "css"), ("chat", "css"), ("compose", "css"), ("peek", "js"), ("peek", "css")].map { ($0.0, webFile($0.0, $0.1)) }
         for (name, text) in files {
             for word in ["fetch(", "XMLHttpRequest", "WebSocket", "document.cookie", "localStorage", "__react", "console.", "innerHTML", "http://", "scrollBy"] {
                 #expect(!text.contains(word), "\(name) に \(word)")
             }
             // 位置を動かすのは main.js の place だけ
             #expect(text.components(separatedBy: "scrollTo").count == (name == "main" ? 2 : 1))
-            if name != "markers" { #expect(!text.contains("data-testid"), "\(name) に X のセレクター") }
+            if name != "markers" && name != "chat" { #expect(!text.contains("data-testid"), "\(name) に X のセレクター") }
             // 新しい版だけの作りは modern.js にも書く
             if name != "markers" && name != "modern" { #expect(!text.contains("[role="), "\(name) に X のセレクター") }
         }

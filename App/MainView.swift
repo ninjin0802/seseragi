@@ -11,6 +11,7 @@ struct SidebarItem {
         SidebarItem(title: "検索", icon: "magnifyingglass", target: .search, pages: [.explore, .search]),
         SidebarItem(title: "トレンド", icon: "chart.line.uptrend.xyaxis", target: .trends, pages: [.explore, .search]),
         SidebarItem(title: "プロフィール", icon: "person", target: .profile, pages: [.profile]),
+        SidebarItem(title: "DM", icon: "envelope", target: .chat, pages: [.chat]),
     ]
 
     func isReady(_ browser: Browser) -> Bool {
@@ -23,6 +24,7 @@ struct MainView: View {
     static let sidebarWidth = 55.0
     let deck: Deck, accounts: Accounts
     @State private var showsAccounts = false
+    @State private var room = CGSize.zero
 
     var body: some View {
         let browser = deck.active
@@ -32,10 +34,15 @@ struct MainView: View {
                 if deck.isSingle { ColumnView(browser: browser) } else { DeckView(deck: deck).padding(.leading, 3) }
             }
             .frame(maxWidth: .infinity)
+            .background { Paper().ignoresSafeArea() }
             // アカウントの板の外を押したら閉じる
             .overlay { if showsAccounts { Color.clear.contentShape(.rect).onTapGesture { showsAccounts = false }.accessibilityHidden(true) } }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background {
+            Paper(isBare: true).ignoresSafeArea()
+                .background { Color.clear.onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom) } action: { room = $0 } }
+        }
+        .environment(\.room, room)
         .frame(minWidth: 400, minHeight: 480)
         .toolbar {
             if deck.isSingle, browser.showsBack {
@@ -51,6 +58,7 @@ struct MainView: View {
             }
         }
         .toolbar(removing: .title)
+        .environment(deck.settings)
     }
 }
 
@@ -84,10 +92,10 @@ struct ColumnView: View {
                     // 写しには、ウィンドウバーの後ろに入る高さが含まれない
                     .overlay {
                         if let cover = browser.cover {
-                            Image(nsImage: cover).resizable().offset(y: space.safeAreaInsets.top).background(Color(nsColor: .textBackgroundColor)).clipped().accessibilityHidden(true)
+                            Image(nsImage: cover).resizable().offset(y: space.safeAreaInsets.top).background(Paper()).clipped().accessibilityHidden(true)
                                 .transition(.asymmetric(insertion: .identity, removal: browser.isPulling ? .identity : .opacity)) // だんだん濃くすると、裏の画面が透ける。引っ張ったときは、戻る動きと重なってぶれる
                         } else if browser.isStarting {
-                            Draft().padding(.top, space.safeAreaInsets.top).background(Color(nsColor: .textBackgroundColor)).accessibilityLabel("読み込み中")
+                            Draft().padding(.top, space.safeAreaInsets.top).background(Paper()).accessibilityLabel("読み込み中")
                         }
                     }
                     .ignoresSafeArea(edges: .top)
@@ -97,13 +105,13 @@ struct ColumnView: View {
                     // 書き込み欄の下で、一覧の四角い上端を見せない
                     .overlay(alignment: .top) {
                         if browser.composer != nil {
-                            LinearGradient(colors: [Color(nsColor: .textBackgroundColor), Color(nsColor: .textBackgroundColor).opacity(0)], startPoint: .top, endPoint: .bottom)
+                            Paper().mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
                                 .frame(height: 14).allowsHitTesting(false)
                         }
                     }
                 // X の見出しの帯がある画面では、帯の上に後ろの投稿を透かさない
-                if ![.home, .post, .editor, .raw, .login].contains(browser.page) {
-                    Color(nsColor: .textBackgroundColor).frame(height: space.safeAreaInsets.top).offset(y: -space.safeAreaInsets.top).accessibilityHidden(true)
+                if ![.home, .post, .editor, .raw, .login, .chat].contains(browser.page) {
+                    Paper().frame(height: space.safeAreaInsets.top).offset(y: -space.safeAreaInsets.top).accessibilityHidden(true)
                 }
                 if let box = browser.peekBox, let peek = browser.peek {
                     PeekPanel(peek: peek, box: box, room: space.size, left: browser.leavePeek).transition(.opacity)
@@ -147,6 +155,7 @@ private struct Sidebar: View {
     /// マウスが乗っている項目
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 10) {
@@ -224,7 +233,7 @@ private struct Sidebar: View {
         if deck.isSingle, item.target == .home, on, browser.isReady {
             Menu { HomeChoices(browser: browser) } label: { icon(item.icon, on: true, caption: browser.tabTitle) }
         } else if deck.isSingle, item.target == .lists, browser.isReady, !lists.isEmpty || browser.page == .list {
-            Menu { ListChoices(browser: browser) } label: { icon(item.icon, on: on, caption: browser.page == .list ? browser.listTitle : nil) }
+            Menu { ListChoices(browser: browser, openSettings: openSettings) } label: { icon(item.icon, on: on, caption: browser.page == .list ? browser.listTitle : nil) }
         } else {
             Button { deck.go(item.target) } label: { icon(item.icon, on: on) }
         }
@@ -272,8 +281,7 @@ struct HomeChoices: View {
 }
 
 struct ListChoices: View {
-    let browser: Browser
-    @Environment(\.openSettings) private var openSettings
+    let browser: Browser, openSettings: OpenSettingsAction
 
     var body: some View {
         let lists = browser.settings.lists

@@ -1,0 +1,79 @@
+/* DM（仕様 6.15）。X が影の木の中に組む画面に、main.js が足す。目印は X の data-testid と data-*。--app-* の色は style.css から受け継ぐ */
+[data-xchat-root] {
+  color-scheme: inherit !important; background: transparent !important; color: CanvasText !important;
+  font: 13px/1.42 system-ui, "Hiragino Sans", sans-serif !important;
+}
+[data-xchat-root] :is(span, div, button, input, textarea) { font-family: system-ui, "Hiragino Sans", sans-serif !important }
+:is([data-testid="dm-container"], [data-testid="dm-inbox-panel"], [data-testid="dm-conversation-panel"], [data-testid="dm-conversation-content"]) { background: transparent !important }
+
+/* 通話と声は、マイクの許可を持たないこのアプリでは使えない */
+:is([data-header-surface], button):has(> button svg[data-icon="icon-camera-video-stroke"], > button svg[data-icon="icon-phone-stroke"]), [data-testid="dm-composer-voice-button"] { display: none !important }
+
+/* 一覧の上：題名は列の見出しにあるので出さない */
+[data-testid="dm-inbox-title"] { display: none !important }
+[data-testid="dm-inbox-header"] { height: auto !important; padding-bottom: 6px }
+[data-testid="dm-inbox-header-main"] { height: 38px !important; min-height: 0 !important; padding: 0 12px !important }
+div:has(> [data-testid="dm-new-chat-button"]) { height: 38px !important; min-height: 0 !important; padding: 0 !important }
+/* X の下のメニューは隠しているので、その分の空きも要らない */
+div:has(> [data-testid="dm-inbox-header"]) { padding-bottom: 0 !important }
+[data-testid="dm-new-chat-button"] { top: 0 !important; left: 10px !important; width: 28px !important; height: 28px !important }
+[data-testid="dm-new-chat-button"] > span { display: none !important }
+[data-testid="dm-new-chat-button"] svg { width: 17px !important; height: 17px !important; color: var(--app-sub) !important }
+[data-testid="dm-new-chat-button"]:hover svg { color: CanvasText !important }
+[data-testid="dm-inbox-dropdown-trigger"] { height: 24px !important; min-height: 0 !important; padding: 0 10px !important; border: 0 !important; border-radius: 99px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important; box-shadow: none !important }
+[data-testid="dm-inbox-dropdown-trigger"] span { font: 500 12px/24px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-testid="dm-inbox-dropdown-trigger"] svg { width: 11px !important; height: 11px !important }
+[data-testid="dm-search-bar"] { height: 28px !important; min-height: 0 !important; padding: 0 12px !important }
+[data-testid="dm-search-bar"] > div, [data-testid="dm-search-bar"] > div > div { height: 28px !important; min-height: 0 !important; border: 0 !important }
+[data-testid="dm-search-bar"] > div > div { border-radius: 8px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important }
+[data-testid="dm-search-bar"] svg { width: 13px !important; height: 13px !important; color: var(--app-sub) !important }
+[data-testid="dm-search-input"] { height: 28px !important; font-size: 13px !important }
+
+/* 会話の行 */
+[data-testid^="dm-conversation-item-"], [data-inbox-row], [data-inbox-row] > a { height: 54px !important; min-height: 0 !important }
+[data-testid^="dm-conversation-item-"] { border-bottom: 1px solid transparent; border-image: linear-gradient(to right, transparent 54px, var(--app-line) 54px) 1 }
+[data-inbox-row] { margin: 0 !important; padding: 0 12px !important; width: 100% !important; box-sizing: border-box; border-radius: 0 !important; gap: 10px !important; background: none !important }
+[data-inbox-row] > a { inset: 2px 6px !important; width: auto !important; height: 50px !important; border-radius: 10px !important; background: none !important }
+[data-inbox-row]:hover > a { background: color-mix(in srgb, CanvasText 4%, transparent) !important }
+[data-selected="true"] [data-inbox-row] > a, [data-inbox-row] > a:focus-visible { background: color-mix(in srgb, AccentColor 16%, transparent) !important; outline: none !important }
+[data-inbox-row] > div { height: 54px !important }
+[data-inbox-row] > a + div, [data-inbox-row] > a + div > div { width: 32px !important; min-width: 0 !important }
+[data-inbox-row] > a + div > div { height: 32px !important }
+[data-inbox-row] img:not([alt=""]), [data-inbox-row] > a + div img { border-radius: 8px !important }
+[data-inbox-row] > a + div > div, [data-testid="dm-conversation-avatar"], [data-testid="dm-conversation-avatar"] > div { border-radius: 8px !important; overflow: hidden }
+[data-inbox-row] > div[id] :is(div, span) { font-size: 12px !important; line-height: 17px !important }
+[data-inbox-row] > div[id] > div:first-child > div:first-child * { font-size: 13px !important; line-height: 18px !important; font-weight: 600 !important }
+[data-inbox-row] > div[id] > div:first-child > div:last-child * { font-size: 11px !important; color: var(--app-sub) !important }
+
+/* 会話の上：ぼかしを重ねた背の高い帯を、1 段の帯にする */
+[data-testid="dm-conversation-header-layer"], [data-testid="dm-conversation-header"] { height: 44px !important; min-height: 0 !important }
+[data-testid="dm-conversation-header"] { background: var(--app-bar) !important; backdrop-filter: var(--app-frost) !important; border-bottom: 1px solid var(--app-line) !important; box-sizing: border-box }
+[data-testid="dm-conversation-header"] > div:first-child { display: none !important }
+/* 「戻る」は列の見出しにある */
+[data-header-surface]:has([data-testid="dm-conversation-back-button"]) { display: none !important }
+[data-testid="dm-conversation-header"] > div { height: 44px !important; padding: 0 !important }
+[data-testid="dm-conversation-header"] a { display: flex !important; flex-direction: row !important; align-items: center; justify-content: center; gap: 8px; height: 44px !important }
+[data-testid="dm-conversation-avatar"], [data-testid="dm-conversation-avatar"] > div, [data-testid="dm-conversation-avatar"] img { width: 26px !important; height: 26px !important; margin: 0 !important; border-radius: 7px !important }
+[data-testid="dm-conversation-title-pill"] { margin: 0 !important; padding: 0 !important; height: auto !important; background: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important }
+[data-testid="dm-conversation-username"] * { font-size: 13px !important; line-height: 18px !important; font-weight: 600 !important }
+
+[data-testid="dm-conversation-header-item"] button { height: 28px !important; min-height: 0 !important; border: 0 !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important; box-shadow: none !important }
+[data-testid="dm-conversation-header-item"] button * { font-size: 12px !important; color: CanvasText !important }
+
+/* 吹き出し */
+[data-testid="dm-message-list"] { font-size: 13px !important }
+[data-dm-message-row] { padding: 1px 12px !important }
+[data-testid^="message-text-"] { padding: 6px 11px !important; border-radius: 14px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important; color: CanvasText !important; box-shadow: none !important }
+[data-app-side="own"] [data-testid^="message-text-"] { background: color-mix(in srgb, AccentColor 22%, transparent) !important }
+[data-message-text], [data-message-text] * { font-size: 13px !important; line-height: 1.45 !important; color: CanvasText !important }
+[data-message-text] a, [data-message-text] a * { color: AccentColor !important }
+[data-testid="message-status-line"], [data-testid="message-status-line"] * { font-size: 10.5px !important; color: var(--app-sub) !important }
+
+/* 書く所。送るのは X の本物の欄とボタン */
+[data-testid="dm-composer-container"] > div:not(:last-child) { backdrop-filter: none !important; background: none !important }
+[data-testid="dm-composer-container"] { padding: 8px 12px !important; min-height: 0 !important; box-sizing: border-box; background: var(--app-bar) !important; backdrop-filter: var(--app-frost) !important; border-top: 1px solid var(--app-line) !important }
+[data-testid="dm-composer-input-container"] { border: 0 !important; border-radius: 12px !important; padding: 2px 4px 2px 10px !important; min-height: 36px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important; box-shadow: none !important }
+[data-testid="dm-composer-textarea"] { font-size: 13px !important; line-height: 1.45 !important }
+[data-testid="dm-composer-container"] div:has(> [data-testid="dm-composer-attachment-button"]), [data-testid="dm-composer-container"] div:has(> div > [data-testid="dm-composer-attachment-button"]) { width: 36px !important; height: 36px !important }
+[data-testid="dm-composer-attachment-button"] { width: 36px !important; min-width: 0 !important; padding: 0 !important; height: 36px !important; background: color-mix(in srgb, CanvasText 7%, transparent) !important; box-shadow: none !important }
+[data-testid="dm-composer-attachment-button"] svg { width: 16px !important; height: 16px !important; color: var(--app-sub) !important }

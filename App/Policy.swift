@@ -20,11 +20,12 @@ func isTrustedSender(isMainFrame: Bool, scheme: String, host: String, port: Int)
 /// 書き込み欄を開けておく画面
 func isComposing(_ path: String) -> Bool { path.hasPrefix("/compose/") || path.hasPrefix("/intent/") }
 
-enum PageKind: String { case home, list, search, notifications, post, profile, people, editor, lists, explore, raw, login }
+enum PageKind: String { case home, list, search, notifications, post, profile, people, editor, lists, explore, chat, raw, login }
 /// 左端の列から直接は開けない画面か（仕様 6.1）
 func needsBack(_ page: PageKind, path: String, own: String?) -> Bool {
     switch page {
     case .post, .search, .people, .editor, .raw: true
+    case .chat: path != "/i/chat"
     case .profile: own.map { path.lowercased() != $0.lowercased() && !path.lowercased().hasPrefix($0.lowercased() + "/") } ?? true
     case .home, .list, .notifications, .lists, .explore, .login: false
     }

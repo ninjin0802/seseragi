@@ -7,7 +7,7 @@ private let log = Logger(subsystem: "com.ninjin.komado", category: "page")
 
 @Observable
 final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
-    enum Target: String, CaseIterable { case home, notifications, lists, search, trends, profile }
+    enum Target: String, CaseIterable { case home, notifications, lists, search, trends, profile, chat }
     enum Sort: String { case recent, popular }
 
     let settings: Settings
@@ -73,7 +73,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// ログインして、X の画面が動いている
     var isReady: Bool { page != .login && !settings.plainMode }
     var isBroken: Bool { health.values.contains(.broken) }
-    var showsBack: Bool { canGoBack && (needsBack(page, path: path, own: ownPath) || deck?.isSingle == false && page != .login && !column.isStart(page)) }
+    /// 列の最初の画面にいるか。DM は、会話の中も同じ種類の画面
+    var isAtStart: Bool { column.isStart(page) && (page != .chat || path == "/i/chat") }
+    var showsBack: Bool { canGoBack && (needsBack(page, path: path, own: ownPath) || deck?.isSingle == false && page != .login && !isAtStart) }
     var tabTitle: String {
         switch tab {
         case .following: "フォロー中"
@@ -143,8 +145,14 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         controller.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
     }
 
+    private var paper: [String] { [false, true].compactMap { settings.backdrop.tint(settings.backdropDepth, dark: $0)?.css } }
+
+    func paint() {
+        if settings.backdrop != .photo { Task { _ = await call("return window.komado?.paint(paper)", ["paper": paper]) } }
+    }
+
     var config: [String: Any] {
-        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": settings.refreshSeconds, "hideSuggestions": settings.hideSuggestions, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
+        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": settings.refreshSeconds, "hideSuggestions": settings.hideSuggestions, "wall": settings.backdrop == .photo, "paper": paper, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
          "mutes": mutes.rules.filter { $0.stopped == nil && !$0.isExpired() }.map(\.payload)]
     }
 
@@ -155,6 +163,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .dark: NSAppearance(named: .darkAqua)
         }
         webView.pageZoom = settings.pageZoom
+        // 写真はページに渡さず、ページのほうを透かす。公開の方法がないので、使えない版ではふつうの地のままにする
+        if webView.responds(to: Selector(("_setDrawsBackground:"))) { webView.setValue(settings.backdrop != .photo, forKey: "drawsBackground") }
         pushConfig()
     }
 
@@ -186,7 +196,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private func receive(_ message: PageMessage) -> Any? {
         switch message {
         case .hello:
-            return ["config": config, "css": webFile("style", "css")]
+            return ["config": config, "css": webFile("style", "css"), "chat": webFile("chat", "css")]
         case .route(let kind, let id):
             let wasOut = page == .login
             page = kind
@@ -200,7 +210,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             missing = []
             hidden = (0, 0)
             if kind == .login { selfPath = nil }
-            if [.login, .raw, .editor].contains(kind) { isStarting = false }
+            if [.login, .raw, .editor, .chat].contains(kind) { isStarting = false }
             log.notice("page \(kind.rawValue, privacy: .public)")
         case .listName(let id, let name): if id == listID { listName = name; if column.detail == id { remember { $0.name = name } } }
         case .selfLinks(let profile):
@@ -323,6 +333,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .home: path = "/home"
         case .notifications: path = "/notifications"
         case .search: path = "/explore"
+        case .chat: path = "/i/chat"
         case .trends: path = Column(kind: .trends).path(own: nil)
         case .profile: guard let own = ownPath else { return }; path = own
         case .lists:

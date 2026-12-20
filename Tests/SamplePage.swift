@@ -75,7 +75,7 @@ final class SampleBrowser: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let known = PageMessage(message.body) else { refused += 1; return (nil, "refused") }
         messages.append(known)
-        return (known == .hello ? ["config": config, "css": webFile("style", "css")] : nil, nil)
+        return (known == .hello ? ["config": config, "css": webFile("style", "css"), "chat": webFile("chat", "css")] : nil, nil)
     }
 
     func open(_ url: String, _ html: String) async throws {

@@ -22,6 +22,7 @@ const MARKERS = {
   home: { now: 'nav a[href="/home"]', css: 'a[data-testid="AppTabBar_Home_Link"]', group: 'nav', checked: '2026-12-19' },
   search: { now: 'nav a[href="/explore"]', css: 'a[data-testid="AppTabBar_Explore_Link"]', group: 'nav', checked: '2026-12-19' },
   notifications: { now: 'nav a[href="/notifications"]', css: 'a[data-testid="AppTabBar_Notifications_Link"]', group: 'nav', checked: '2026-12-19' },
+  chat: { css: 'nav a[href="/i/chat"]', group: 'nav', checked: '2026-12-20' },
   moreMenu: { css: '[data-testid="AppTabBar_More_Menu"]', group: 'nav', checked: '2026-12-19' },
   listsLink: { css: '[role="menu"] a[href$="/lists"], header[role="banner"] a[href$="/lists"]', group: 'nav', checked: '2026-12-19' },
   column: { now: 'main', css: '[data-testid="primaryColumn"]', checked: '2026-12-19' },
@@ -219,6 +220,7 @@ function routeOf(path) {
   if (a === 'search' || a === 'hashtag' || (a === 'i' && b === 'trending' && /^\d{1,20}$/.test(c))) return { page: 'search' };
   if (a === 'notifications') return { page: 'notifications' };
   if (a === 'explore') return { page: 'explore' };
+  if (a === 'i' && b === 'chat') return { page: 'chat' };
   if (path === '/settings/profile') return { page: 'editor' };
   if (a === 'i' && (b === 'bookmarks' || b === 'history')) return { page: 'people' };
   if (NOT_NAMES.has(a) || !/^\w{1,15}$/.test(a)) return { page: 'raw' };
@@ -228,5 +230,8 @@ function routeOf(path) {
   if (!b || (PROFILE_TABS.has(b) && p.length === 2)) return { page: 'profile' };
   return { page: 'raw' };
 }
+/** DM の画面の根。X は影の木の中に組む */
+const chatRootOf = () => [...document.querySelectorAll('main *')].find(e => e.shadowRoot?.querySelector('[data-xchat-root]'))?.shadowRoot;
+const chatRowsOf = chat => chat.querySelectorAll('[data-dm-message-row]');
 // 元の一覧の上に重なって出る画面（写真の拡大、投稿欄）
 const isOverlay = path => /^\/compose\//.test(path) || /\/(photo|video)\/\d+\/?$/.test(path) || !!one('dialog');
