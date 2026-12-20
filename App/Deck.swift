@@ -562,10 +562,10 @@ private struct ColumnHeader: View {
     }
 
     @ViewBuilder private var title: some View {
+        // Menu は押した瞬間に開き、見出しを引けなくなる。離したときに開く
         if browser.isReady, browser.page == .home {
-            Menu { HomeChoices(browser: browser) } label: { chosen(browser.tabTitle) }
+            Button { NSHostingMenu(rootView: HomeChoices(browser: browser)).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) } label: { chosen(browser.tabTitle) }
         } else if browser.isReady, browser.page == .list {
-            // Menu は押した瞬間に開き、見出しを引けなくなる。離したときに開く
             Button { NSHostingMenu(rootView: ListChoices(browser: browser, openSettings: openSettings)).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) } label: { chosen(browser.listTitle) }
         } else if browser.page != .login, !browser.isAtStart {
             HStack(spacing: 5) {

@@ -305,6 +305,15 @@ struct AppTests {
             // 新しい版だけの作りは modern.js にも書く
             if name != "markers" && name != "modern" { #expect(!text.contains("[role="), "\(name) に X のセレクター") }
         }
+        // 仕様 8.1：X の作りを指す書き方も、スクリプトでは markers.js と modern.js にだけ。CSS は 8.1 の例外の 1 か所だけ
+        for name in ["main", "compose", "peek", "mute"] {
+            for word in ["[role", "data-key", "data-icon", "data-slot"] { #expect(!webFile(name, "js").contains(word), "\(name) に X のセレクター \(word)") }
+        }
+        // 仕様 12.1・14.1：埋め込みの枠では、最初の行で何もせず終わる
+        for name in ["main", "compose", "peek"] { #expect(webFile(name, "js").split(separator: "\n").dropFirst().first?.contains("window !== top") == true, "\(name)") }
+        for name in ["style", "compose", "peek"] {
+            #expect(webFile(name, "css").components(separatedBy: "data-slot").count == (name == "style" ? 2 : 1), "\(name).css に X のセレクター")
+        }
     }
 
     /// 仕様 6.18：使う絵がすべてあり、使わない絵を配らない

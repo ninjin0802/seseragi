@@ -98,7 +98,7 @@ struct AccountFace: View {
             } else if let letter {
                 Text(letter)
             } else {
-                Image(systemName: "person.badge.plus")
+                Glyph.image("user", size: 15)
             }
         }
         .font(.system(size: 13, weight: .semibold, design: .rounded))

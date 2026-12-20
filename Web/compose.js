@@ -20,14 +20,14 @@ function dressNew() {
   all('quoteCard', box).filter(e => one('draft', box)?.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).forEach(e => mark(e, 'quotecard'));
   mark(one('closeCompose', box), 'closecompose');
   mark(one('drafts', box), 'drafts');
-  mark(one('closeCompose', box)?.closest('[data-slot]:not(button)'), 'head');
-  mark(form.closest('[data-slot]'), 'body');
+  mark(around('composePart', one('closeCompose', box)), 'head');
+  mark(around('composePart', form), 'body');
   mark(send, 'sendbutton');
   mark(send?.parentElement, 'finish');
   // 書き始めると出る、次の投稿を足す「＋」
   [...send?.parentElement.querySelectorAll('button') ?? []].forEach(e => e !== send && mark(e, 'plus'));
   mark([...send?.parentElement.children ?? []].find(e => one('composeCount', e)), 'count');
-  mark(one('composeUpsell', form)?.closest('[role]'), 'upsell');
+  mark(around('composeUpsellBox', one('composeUpsell', form)), 'upsell');
   mark(tools, 'tools');
   // よく使う 3 つだけを並べ、残りは X の「もっと見る」に任せる。X は、どこで切っても使えるよう、1 つごとに「もっと見る」を用意している
   const items = all('composeTool', form), spares = all('composeSpare', form), more = items.length > 4 && spares[3]?.querySelector('button') ? spares[3] : null;
