@@ -79,6 +79,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     @ObservationIgnored private var lastCrash = Date.distantPast
     /// ページを丸ごと読み込んだ時刻
     @ObservationIgnored private var loaded = Date.now
+    @ObservationIgnored private var tidied = Date.distantPast
 
     /// ログインして、X の画面が動いている
     var isReady: Bool { page != .login && !settings.plainMode }
@@ -285,7 +286,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .theme(let dark): isDark = dark
         case .viewing(let on): view(on)
         case .unread(let notices, let chats): deck?.tell(notices: notices, chats: chats, from: self)
-        case .notices(let kinds): deck?.tell(kinds, from: self)
+        case .notices(let news): deck?.tell(news, from: self)
         case .stats(let ads, let count): hidden = (ads, count)
         case .ruleError(let id, let reason): if reason == "slow" { mutes.stop(id) }
         }
@@ -311,6 +312,16 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         wantsLists = column.kind == .lists
         load(column.path(own: ownPath))
     }
+
+    /// 窓に出さずに開く。読み終えたら close() する
+    func startUnseen() {
+        webView.frame = CGRect(x: 0, y: 0, width: 400, height: 800)
+        webView.configuration.preferences.inactiveSchedulingPolicy = .none // 見えていないと、途中で止まる
+        start()
+    }
+
+    /// DM の一覧にある、今届いた会話の相手の名前。会話は開かない
+    func callers(_ count: Int) async -> [String] { await call("return window.komado?.callers(count)", ["count": count]) as? [String] ?? [] }
 
     private func remember(_ change: (inout Column) -> Void) {
         var new = column
@@ -340,6 +351,14 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard loaded.timeIntervalSinceNow < -3 * 3600, isAtStart, page != .notifications, composer == nil, !isViewing else { return false }
         let touches: [CGEventType] = [.mouseMoved, .scrollWheel, .keyDown, .leftMouseDown]
         return touches.allSatisfy { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 60 }
+    }
+
+    /// WebKit がため込んだ分を手放させる（仕様 6.17）。したら true
+    func tidy() async -> Bool {
+        guard max(tidied, loaded).timeIntervalSinceNow < -60, page != .login, !isStarting, renewal.step == .idle, !isViewing, composer == nil, peekBox == nil,
+              await call("return window.komado?.isResting()") as? Bool == true else { return false }
+        tidied = .now
+        return webView.releaseSpare()
     }
 
     /// 通知の一覧を取り直し、増えた行の種類を知らせる。窓が隠れていても行う（仕様 6.16）。使っている途中など、見分けられなければ false
@@ -557,6 +576,19 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// 投稿に付ける写真を選ぶ
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
         await chooseFiles(parameters)
+    }
+}
+
+extension WKWebView {
+    private static let rest = Selector(("_processWillSuspendForTesting:")), wake = Selector(("_processDidResumeForTesting"))
+    static var canReleaseSpare: Bool { instancesRespond(to: rest) && instancesRespond(to: wake) }
+
+    /// 休ませる前の片づけ（使っていないメモリ、展開した画像、組み立てたスクリプトを捨てる）だけをさせて、すぐ起こす。自分のページだけに効く。公開の方法がないので、使えない版では何もしない
+    func releaseSpare() -> Bool {
+        guard Self.canReleaseSpare else { return false }
+        let done: @convention(block) () -> Void = { [weak self] in _ = self?.perform(Self.wake) }
+        perform(Self.rest, with: done)
+        return true
     }
 }
 

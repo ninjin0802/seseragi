@@ -440,7 +440,7 @@ function tally(wait = 60000) {
   if (text === tallied) send('unread', now);
   tallied = text;
 }
-/** 通知の一覧の上に増えた行の種類だけを送る。名前も文も番号も送らない。見分けられる状態なら true（旧版、ほかのタブ、下を読んでいる、はじめて見る、なら false） */
+/** 通知の一覧の上に増えた行の、種類と相手の名前を送る。文も番号も送らない。見分けられる状態なら true（旧版、ほかのタブ、下を読んでいる、はじめて見る、なら false） */
 const met = new Set();
 function sift() {
   if (location.pathname !== '/notifications' || document.querySelector('li[data-key]')?.dataset.index !== '0') return false;
@@ -448,11 +448,18 @@ function sift() {
   const fresh = (old < 0 ? rows : rows.slice(0, old)).slice(0, 50);
   rows.forEach(e => met.add(e.dataset.key));
   if (isFirst) return false;
-  if (fresh.length) { delete last.notices; send('notices', { kinds: fresh.filter(e => !e.hasAttribute('data-app-hide')).map(kindOf) }); } // ミュートした分だけなら空
+  if (fresh.length) { delete last.notices; send('notices', { rows: fresh.filter(e => !e.hasAttribute('data-app-hide')).map(e => ({ kind: kindOf(e), name: nameIn(e) })) }); } // ミュートした分だけなら空
   return true;
 }
 /** いいねとフォローは先頭の絵で、返信とメンションは投稿そのものの形で見分ける */
 const kindOf = row => one('reply', row) ? 'reply' : { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' }[row.querySelector('svg[data-icon]')?.dataset.icon] ?? 'other';
+const tidyName = text => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 50);
+const nameIn = row => tidyName([...row.querySelectorAll('a[href]')].find(e => e.textContent.trim())?.textContent);
+/** DM の一覧の上から count 件のうち、届いて 1 時間たっていない会話の相手。上に固定した古い会話を、今届いたものと間違えない */
+function callers(count) {
+  const isNow = e => !e.children.length && /^(\d+\s?(秒|分|s|m)|今|たった今|now)$/.test(e.textContent.trim()), chat = chatRootOf();
+  return chat ? inboxOf(chat).filter(row => [...row.querySelectorAll('*')].some(isNow)).slice(0, count).map(row => tidyName(callerIn(row)?.textContent)).filter(Boolean) : [];
+}
 
 // ---- 健康診断（仕様 9.2） ----
 function checkHealth(final = false) {
@@ -725,6 +732,8 @@ async function settle(mark, stays) {
 
 /** 利用者が使っている途中か：重なった画面、10 秒以内の操作、選んだ文字、音の出ている動画 */
 const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || [...document.querySelectorAll('video')].some(v => !v.paused && !v.muted);
+/** 手が止まっている。片づけ（仕様 6.17）で 0.1 秒ほど止まっても気づかない */
+const isResting = () => !isBusyHere() && !glide && performance.now() - driven >= 3000;
 const isFree = () => canPull() && !isBusyHere() && !glide && following;
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
 function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒ごとに見るので、わずかな遅れで次の回へずれないようにする
@@ -883,7 +892,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { shut, tally, sift: guard(sift), isFree, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, tally, sift: guard(sift), callers, isResting, isFree, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);

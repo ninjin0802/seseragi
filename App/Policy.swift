@@ -52,7 +52,7 @@ enum PageMessage: Equatable {
     case theme(dark: Bool)
     case viewing(Bool)
     case unread(notices: Int, chats: Int)
-    case notices([NoticeKind])
+    case notices([News])
     case stats(ads: Int, mutes: Int)
     case ruleError(id: String, reason: String)
 
@@ -109,8 +109,8 @@ enum PageMessage: Equatable {
             guard let notices = body["notices"] as? Int, let chats = body["chats"] as? Int, notices >= 0, chats >= 0 else { return nil }
             self = .unread(notices: notices, chats: chats)
         case "notices":
-            guard let raw = body["kinds"] as? [String], raw.count <= 50, case let kinds = raw.compactMap(NoticeKind.init), kinds.count == raw.count else { return nil }
-            self = .notices(kinds)
+            guard let raw = body["rows"] as? [[String: String]], raw.count <= 50, case let news = raw.compactMap(News.init), news.count == raw.count else { return nil }
+            self = .notices(news)
         case "stats":
             guard let ads = body["ads"] as? Int, let mutes = body["mutes"] as? Int, ads >= 0, mutes >= 0 else { return nil }
             self = .stats(ads: ads, mutes: mutes)

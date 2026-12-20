@@ -235,6 +235,9 @@ function routeOf(path) {
 /** DM の画面の根。X は影の木の中に組む */
 const chatRootOf = () => [...document.querySelectorAll('main *')].find(e => e.shadowRoot?.querySelector('[data-xchat-root]'))?.shadowRoot;
 const chatRowsOf = chat => chat.querySelectorAll('[data-dm-message-row]');
+/** DM の一覧の会話。新しい順に並ぶ。名前は、決まった枠の中の最初の文字 */
+const inboxOf = chat => [...chat.querySelectorAll('[data-testid^="dm-conversation-item-"]')];
+const callerIn = row => [...row.querySelectorAll('[id^="_xchat-embed"] *')].find(e => !e.children.length && e.textContent.trim());
 /** 写真と動画の拡大の住所。投稿の番号が入っている */
 const VIEWING = /\/status\/(\d{1,20})\/(?:photo|video)\/\d+\/?$/;
 // 元の一覧の上に重なって出る画面（写真の拡大、投稿欄）

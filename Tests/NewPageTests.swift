@@ -2,6 +2,7 @@
 import AppKit
 import Foundation
 import Testing
+import WebKit
 @testable import Komado
 
 @Suite(.serialized)
@@ -449,17 +450,17 @@ struct NewPageTests {
         let b = try await ready("/notifications", New.page([New.notice(1), New.notice(2)]))
         try await b.js("window.count = () => document.querySelectorAll('#list > li').forEach((e, i) => e.dataset.index = i); count(); document.body.append(document.createElement('i'))")
         try await Task.sleep(for: .milliseconds(400))
-        let told = { b.messages.compactMap { if case .notices(let kinds) = $0 { kinds } else { nil } } }
+        let told = { b.messages.compactMap { if case .notices(let news) = $0 { news } else { nil } } }
         #expect(told().isEmpty)
         try await b.js("const old = document.querySelector('#list > li').cloneNode(true); old.dataset.key = 'notification-9'; document.querySelector('#list').append(old); count()")
         try await Task.sleep(for: .milliseconds(400))
         #expect(told().isEmpty)
         try await b.js("""
         const add = (key, inside) => { const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-' + key; if (inside) e.innerHTML = inside; document.querySelector('#list').prepend(e); return e; };
-        add('a').querySelector('svg').dataset.icon = 'icon-heart-fill'; add('b').querySelector('svg').dataset.icon = 'icon-repost-fill'; add('c', post); count();
+        add('a').querySelector('svg').dataset.icon = 'icon-heart-fill'; const b = add('b'); b.querySelector('svg').dataset.icon = 'icon-repost-fill'; b.querySelector('span').innerHTML = '<a href="/sample_user_2"></a><a href="/sample_user_2"> 作り物\\n二 </a>さんがリポスト'; add('c', post); count();
         """, ["post": New.post(3)])
         for _ in 0..<50 where told().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(told() == [[.reply, .repost, .like]])
+        #expect(told() == [[News(.reply, "作り物"), News(.repost, "作り物 二"), News(.like)]])
         // 見ていた行が全部押し出されるほど、まとめて届いたとき
         try await b.js("[...document.querySelectorAll('#list > li')].forEach((e, i) => e.dataset.key = 'notification-z' + i)")
         #expect(try await b.js("return window.komado.sift()") as? Bool == true)
@@ -470,6 +471,30 @@ struct NewPageTests {
         #expect(told().map(\.count) == [3, 6, 1])
         // 「@ツイート」のタブでは見分けられない。アプリは件数だけを知らせる
         #expect(try await b.js("history.pushState(null, '', '/notifications/mentions'); return window.komado.sift()") as? Bool == false)
+    }
+
+    /// 今届いた会話の相手だけを返す。固定された古い会話と、文は返さない
+    @Test func callersAreTheNewestChats() async throws {
+        let b = try await ready("/i/chat", New.chat)
+        try await b.js("""
+        const root = [...document.querySelectorAll('main *')].find(e => e.shadowRoot).shadowRoot;
+        const row = (i, name, when) => `<div data-testid=dm-conversation-item-${i}><a role=option><div id=_xchat-embed-${i}><span><span></span><b>${name}</b></span></div><span>${when}</span><span>作り物の文</span></a></div>`;
+        root.firstElementChild.insertAdjacentHTML('beforeend', row(0, '作り物 一', '5時間') + row(1, ' 作り物 二 ', '3分') + row(2, '作り物 三', '10秒') + row(3, '作り物 四', '2日'));
+        """)
+        #expect(try await b.js("return window.komado.callers(1)") as? [String] == ["作り物 二"])
+        #expect(try await b.js("return window.komado.callers(5)") as? [String] == ["作り物 二", "作り物 三"])
+        #expect(b.messages.allSatisfy { if case .notices = $0 { false } else { true } })
+    }
+
+    /// 片づけは非公開の口を使う。macOS から消えたら、ここで分かる
+    @Test func pageLivesOnAfterTidying() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        #expect(try await b.js("return window.komado.isResting()") as? Bool == true)
+        #expect(WKWebView.canReleaseSpare && b.web.releaseSpare())
+        try await Task.sleep(for: .seconds(1))
+        try await b.js("window.kept = 1; document.querySelector('[role=article]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
+        #expect(try await b.js("return window.kept") as? Int == 1)
+        #expect(try await b.js("return window.komado.isResting()") as? Bool == false) // 触った直後は片づけない
     }
 
     @Test func unreadCountsComeFromTheMenu() async throws {

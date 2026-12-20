@@ -59,7 +59,7 @@ struct AppTests {
                           ["type": "selfLinks", "profile": "/a/../b"], ["type": "selfLinks", "profile": "//evil.example"],
                           ["type": "listName", "listId": "1", "name": String(repeating: "a", count: 201)],
                           ["type": "home", "tab": "other", "names": ["a"], "index": 1], ["type": "home", "tab": "other", "names": [String](), "index": -2],
-                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "unread", "notices": -1, "chats": 0], ["type": "notices", "kinds": ["evil"]], ["type": "stats", "ads": -1, "mutes": 0],
+                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "unread", "notices": -1, "chats": 0], ["type": "notices", "rows": [["kind": "evil", "name": ""]]], ["type": "notices", "rows": [["kind": "like", "name": String(repeating: "a", count: 51)]]], ["type": "stats", "ads": -1, "mutes": 0],
                           ["type": "health", "groups": ["ads": "evil"], "missing": [String]()]] as [Any] {
             #expect(PageMessage(body) == nil)
         }
@@ -73,8 +73,14 @@ struct AppTests {
         #expect(chats == [0, 0, 0, 0, 0, 2] && waiting == [0, 2, 3, 1, 0, 1])
         unread.told()
         #expect(unread.waiting == 0)
-        #expect(noticeText([.repost, .reply, .repost, .like, .other], chosen: [.chat, .reply, .repost]) == "返信・メンション 1 件、リポスト 2 件")
-        #expect(noticeText([.like, .other], chosen: [.reply]) == nil)
+    }
+
+    @Test func noticesSayWhoAndWhat() {
+        let news = [News(.repost), News(.reply), News(.repost), News(.like, "甲"), News(.other, "乙")]
+        #expect(noticeText(news, chosen: [.chat, .reply, .repost]) ?? ("", "") == ("返信・メンション 1 件、リポスト 2 件", ""))
+        #expect(noticeText([News(.like, "甲"), News(.other, "乙")], chosen: [.reply, .other]) == nil) // 選んでいない種類は、名前も出さない
+        #expect(noticeText([News(.chat, "甲")], chosen: [.chat]) ?? ("", "") == ("甲", "DM 1 件"))
+        #expect(noticeText([News(.reply, "甲"), News(.repost, "乙"), News(.repost, "甲"), News(.repost, "丙"), News(.reply)], chosen: [.reply, .repost]) ?? ("", "") == ("甲、乙 ほか 1 人", "返信・メンション 2 件、リポスト 3 件"))
     }
 
     @Test func bookmarksAreAStartPage() {
