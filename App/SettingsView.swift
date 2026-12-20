@@ -93,6 +93,9 @@ private struct AboutTab: View {
             Section("クレジット") {
                 LabeledContent("作った人") { Link("ninjin", destination: URL(string: "https://github.com/ninjin0802")!) }
                 LabeledContent("ソースコード") { Link("GitHub", destination: Self.home) }
+                LabeledContent("記号") {
+                    HStack { Link("Lucide", destination: URL(string: "https://lucide.dev")!); Link("ライセンス", destination: Self.home.appending(path: "blob/main/Icons/LICENSE")) }
+                }
                 LabeledContent("更新の内容") { Link("リリースページ", destination: Self.home.appending(path: "releases")) }
             }
             Section {} footer: {

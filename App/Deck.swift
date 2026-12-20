@@ -624,7 +624,7 @@ struct ColumnChoices: View {
     var body: some View {
         Group {
             ForEach(SidebarItem.all, id: \.title) { item in
-                Button(item.target == .lists ? "リスト一覧" : item.title, systemImage: item.icon) { deck.add(Column(kind: Column.Kind(rawValue: item.target.rawValue)!)) }
+                Button { deck.add(Column(kind: Column.Kind(rawValue: item.target.rawValue)!)) } label: { Label { Text(item.target == .lists ? "リスト一覧" : item.title) } icon: { Glyph.image(item.icon, size: 16) } }
                     .disabled(!item.isReady(deck.active))
             }
             if !deck.settings.lists.isEmpty {

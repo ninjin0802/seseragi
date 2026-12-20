@@ -43,7 +43,9 @@ function dressNewRow(row, key) {
   if (key.startsWith('notification')) {
     const note = one('notice', row);
     mark(note, 'note');
-    mark(note?.querySelector('article svg'), 'tile');
+    // 返信の行は投稿と同じ形で、最初の絵は認証バッジや「…」。ボタンがあとから届いたら、付けた印を外す
+    if (one('reply', row)) row.querySelectorAll('[data-app-tile]').forEach(e => e.removeAttribute('data-app-tile'));
+    else mark(note?.querySelector('article svg'), 'tile');
     mark(note?.querySelector('[data-measured]'), 'faces');
   } else if (key.startsWith('user-')) all('userCell', row).forEach(e => {
     mark(e, 'person2');
@@ -59,6 +61,8 @@ function dressNewRow(row, key) {
       [...b.parentElement.children].forEach(x => x !== b && mark(x, 'ghost'));
     });
   });
+  // 検索結果にはさまる「関連していますか？」
+  if (key.startsWith('relevanceprompt')) { mark(row.firstElementChild, 'query'); row.querySelectorAll('button').forEach(b => mark(b, 'chip')); }
   for (const e of all('trend', row)) {
     const tools = e.querySelector('button');
     // 言葉の箱は、「…」のすぐ前か、最初に 2 つ以上に分かれる箱
@@ -181,8 +185,15 @@ function narrow() {
   isWide = false;
   root.removeAttribute('data-app-seen');
   send('viewing', { on: false });
-  const free = () => { if (!isWide) { root.removeAttribute('data-app-viewing'); root.removeAttribute('data-app-wide'); } };
-  if (innerWidth === usual) free(); else addEventListener('resize', free, { once: true });
+  const wide = innerWidth;
+  const free = () => {
+    if (isWide) return;
+    // すぐ閉じると、広がったときの合図があとから届く。幅が変わるまで待つ
+    if (innerWidth === wide && wide !== usual) return addEventListener('resize', free, { once: true });
+    root.removeAttribute('data-app-viewing');
+    root.removeAttribute('data-app-wide');
+  };
+  free();
 }
 
 /** 広告かどうかは、行の名前に書いてある */
@@ -218,7 +229,7 @@ function applyNewRow(row) {
   hide(row, reason, entry.slim && (quiet || reason === 'ad'));
 }
 
-/** 隠した見出しの帯。戻った直後は中身より先に描かれ、あとからタブや一覧が入ることがある */
+/** 隠した見出しの帯。戻った直後は中身より先に描かれ、あとからタブ、一覧、検索欄が入ることがある */
 let hat = null;
 const CONTENT = '[role="tablist"], section, li, [role="status"]';
 /** 中身の上にある X の帯。ホームでは全部、ほかではタブと検索欄を残して隠す */
@@ -241,8 +252,9 @@ function applyNewChrome() {
   if (page === 'profile') applyNewProfile();
   all('personCard').forEach(dressNewCard);
   dressViewer();
-  if (hat?.querySelector(CONTENT)) { gone(hat, false); hat = null; }
-  const field = one('searchField'), bars = [...document.querySelectorAll('main [data-top-chrome]')];
+  const field = one('searchField');
+  if (hat?.querySelector(CONTENT) || hat?.contains(field)) { gone(hat, false); hat = null; }
+  const bars = [...document.querySelectorAll('main [data-top-chrome]')];
   bars.forEach(e => mark(e, 'bar'));
   if (page === 'home' && !broken.has('homeTabs') || page === 'post') bars.forEach(e => gone(e));
   // 「戻る」かアイコンのある、いちばん上の段。検索欄があれば残す
@@ -253,10 +265,21 @@ function applyNewChrome() {
     else if (top && !['home', 'post'].includes(page)) { gone(top); hat = top; }
   }
   if (field) {
-    const top = field.closest('[data-app-toprow]');
-    mark(field.closest('form'), 'field');
+    const top = field.closest('[data-app-toprow]'), form = field.closest('form');
+    mark(form, 'field');
+    // 欄を左右いっぱいにする。左のアイコンや「戻る」と、右の歯車や「…」は、あとから届いたり替わったりするので、毎回見る
+    const slot = top && (top.querySelector('[data-app-slot]') ?? boxBelow(form, parent => [...parent.querySelectorAll('button, a')].some(e => !form.contains(e))));
+    if (slot) {
+      const line = slot.parentElement;
+      mark(slot, 'slot');
+      mark(line, 'find');
+      gone(slot.previousElementSibling);
+      mark(slot.nextElementSibling ?? (line === top ? null : line.nextElementSibling), 'tail');
+    }
+    document.querySelectorAll('[role="listbox"] > [role="option"]').forEach(e => { mark(e, 'guess'); mark(e.parentElement.parentElement, 'guesses'); });
     if (page === 'explore') {
       gone(top, config.place === 'trends');
+      one('column')?.toggleAttribute('data-app-empty', config.place === 'search');
       all('tabList').forEach(e => gone(e.parentElement, config.place === 'search'));
       one('column')?.querySelectorAll('section').forEach(e => gone(e, config.place === 'search'));
     }

@@ -114,16 +114,18 @@ extension MuteRule {
     }
 }
 
-/// 同梱した Web/ のファイル。アプリの外（テスト）では、リポジトリから読む
 /// 一覧のほかの WebView（書き込み欄、最近の投稿）に入れるもの
 func pageScript(_ name: String) -> String {
-    let css = String(decoding: try! JSONEncoder().encode(webFile(name, "css")), as: UTF8.self)
+    let css = String(decoding: try! JSONEncoder().encode(webFile(name, "css") + Glyph.css), as: UTF8.self)
     return "(() => {\nconst CSS_TEXT = \(css);\n" + webFile("markers", "js") + "\n" + webFile(name, "js") + "\n})();"
 }
 
-func webFile(_ name: String, _ type: String) -> String {
-    let url = Bundle.main.url(forResource: name, withExtension: type)
-        ?? URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Web/\(name).\(type)")
+func webFile(_ name: String, _ type: String) -> String { bundled("Web", name, type) }
+
+/// 同梱したファイル。アプリの外（テスト）では、リポジトリから読む
+func bundled(_ folder: String, _ name: String, _ type: String) -> String {
+    let url = Bundle.main.url(forResource: name, withExtension: type, subdirectory: folder)
+        ?? URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "\(folder)/\(name).\(type)")
     guard let text = try? String(contentsOf: url, encoding: .utf8) else { fatalError("\(name).\(type) がありません") }
     return text
 }

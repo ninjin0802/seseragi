@@ -22,7 +22,7 @@
 [data-app-gone] { display: none !important }
 [data-app-peeking] [data-app-theirs] { visibility: hidden !important }
 [data-app-on] [data-app-upsell], [data-app-on] [data-app-aside] { display: none !important }
-[data-app-on="explore"] [data-app-column]:has([data-app-aside="search"])::after {
+[data-app-on="explore"] :is([data-app-column]:has([data-app-aside="search"]), [data-app-empty])::after {
   content: "探したい言葉を入れてください"; position: fixed; inset: 45% 0 auto; text-align: center; font: 13px/20px system-ui; color: var(--app-sub); pointer-events: none;
 }
 
@@ -319,15 +319,33 @@
 [data-app-now][data-app-on] [data-app-tab] span { position: static !important; transform: none !important }
 [data-app-now][data-app-on] [data-app-strip] { height: auto !important; min-height: 0 !important }
 /* 検索欄 */
-[data-app-now][data-app-on] [data-app-toprow] { height: 42px !important; min-height: 0 !important; padding: 0 12px !important }
+[data-app-now][data-app-on] [data-app-toprow] { height: 42px !important; min-height: 0 !important; padding: 0 !important }
 [data-app-now][data-app-on] [data-app-field], [data-app-now][data-app-on] [data-app-field] * { max-height: 28px; min-height: 0 !important }
 [data-app-now][data-app-on] [data-app-ghost] { display: none !important }
+[data-app-now][data-app-on] [data-app-toprow] > [data-app-tail] { margin-right: 10px !important }
+/* 候補。検索欄のすぐ下から、低い行で並べる */
+[data-app-now][data-app-on] [data-app-guesses] { top: 42px !important }
+[data-app-now][data-app-on] [data-app-guess] { min-height: 0 !important; padding: 5px 10px !important; border-radius: 9px !important }
+[data-app-now][data-app-on] [data-app-guess] * { font: 400 13px/17px system-ui, "Hiragino Sans", sans-serif !important }
+[data-app-now][data-app-on] [data-app-guess] > * > * { gap: 10px !important; align-items: center }
+[data-app-now][data-app-on] [data-app-guess] > * > * > :first-child:not(:last-child):has(img, svg) { width: 28px !important; height: 28px !important; flex: none; align-items: center; justify-content: center; border-radius: 8px !important; overflow: hidden }
+[data-app-now][data-app-on] [data-app-guess] > * > * > :first-child img { width: 100% !important; height: 100% !important; border-radius: 8px !important }
+[data-app-now][data-app-on] [data-app-guess] svg { width: 14px !important; height: 14px !important }
+[data-app-now][data-app-on] [data-app-guess] > * > * > :last-child > :nth-child(2) * { font-size: 12px !important; color: var(--app-sub) !important }
 /* 通知 */
 [data-app-now][data-app-on] [data-app-note] { border: 0 !important; background: linear-gradient(var(--app-line) 0 0) 54px 100% / 100% 1px no-repeat !important }
 [data-app-now][data-app-on] [data-app-note] article > div { gap: 10px !important }
 [data-app-now][data-app-on] [data-app-note] article > div:has(> [data-app-tile]) { flex: none !important; align-self: auto }
 [data-app-now][data-app-on] [data-app-note] [data-app-tile] { flex: none !important; align-self: flex-start; margin: 0 !important }
 [data-app-now][data-app-on] [data-app-note] article img { border-radius: 9px !important }
+/* 検索結果にはさまる「関連していますか？」。灰色の箱をやめ、小さな灰色の文と札にする */
+[data-app-now][data-app-on] [data-app-query] { padding: 8px 14px 9px 54px !important; border: 0 !important; background: linear-gradient(var(--app-line) 0 0) 54px 100% / 100% 1px no-repeat !important }
+[data-app-now][data-app-on] [data-app-query] > * { padding: 0 !important; border-radius: 0 !important; background: none !important }
+[data-app-now][data-app-on] [data-app-query] > * > * { display: flex !important; align-items: center; gap: 10px }
+[data-app-now][data-app-on] [data-app-query] p { flex: 1; font: 400 12px/16px system-ui, "Hiragino Sans", sans-serif !important; color: var(--app-sub) !important }
+[data-app-now][data-app-on] [data-app-query] p + * { margin: 0 !important; gap: 6px !important; flex: none }
+[data-app-now][data-app-on] [data-app-query] [data-app-chip] { padding: 0 11px !important }
+[data-app-now][data-app-on] [data-app-query] [data-app-chip] > :has(svg) { display: none !important }
 /* トレンドとニュース */
 [data-app-now][data-app-on] [data-app-tap] { border: 0 !important }
 [data-app-now][data-app-on] [data-app-body] { padding: 0 !important; align-items: flex-start }
