@@ -29,6 +29,8 @@ struct PressTests {
         try await b.open("https://x.com/home", New.page([New.tweet(0)]))
         try await Task.sleep(for: .milliseconds(400))
         let r = try #require(try await b.js("const r = document.querySelector('[data-app-face2] img').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]") as? [Double])
+        // 長押し（0.5 秒）の時計を止める。届いたら、押し込みのほうで届いたと分かる
+        try await b.js("const real = setTimeout; window.setTimeout = (work, wait) => wait === 500 ? 0 : real(work, wait)")
         let window = try #require(b.web.window), point = NSPoint(x: r[0], y: b.web.frame.height - r[1])
         let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 0.4))
         b.web.mouseDown(with: down)
@@ -37,8 +39,8 @@ struct PressTests {
             (press.at, press.level, press.owner) = (point, level, window.windowNumber)
             b.web.pressureChange(with: press)
         }
-        // 長押し（0.5 秒）より前に届く
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(b.messages.contains { if case .peek(name: "sample_user_1", _) = $0 { true } else { false } })
+        let arrived = { b.messages.contains { if case .peek(name: "sample_user_1", _) = $0 { true } else { false } } }
+        for _ in 0..<100 where !arrived() { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(arrived())
     }
 }

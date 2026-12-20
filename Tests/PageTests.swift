@@ -61,13 +61,14 @@ struct PageTests {
         #expect(try await b.count("[data-app-actions]") == 6)
     }
 
-    @Test func slowRuleStops() async throws {
+    /// 判定に 50 ミリ秒より長くかかったルールは止める。Mac の速さで変わらないよう、かかった時間は作り物の時計で決める
+    @Test(arguments: [40, 60]) func slowRuleStops(cost: Int) async throws {
         let b = SampleBrowser()
-        b.config["mutes"] = [mute(".*.*.*x", kind: "regex", id: "slow")]
-        try await b.open("https://x.com/home", Sample.page([SamplePost(text: String(repeating: "あ", count: 250)), SamplePost()]))
+        try await b.open("https://x.com/home", Sample.page([SamplePost(text: "作り物"), SamplePost()]))
+        b.config["mutes"] = [mute("合わない言葉", kind: "regex", id: "slow")]
+        try await b.js("let now = Date.now(); Date.now = () => now += cost; window.komado.setConfig(c)", ["cost": cost, "c": b.config])
         try await b.settle()
-        for _ in 0..<150 where !b.messages.contains(.ruleError(id: "slow", reason: "slow")) { try await Task.sleep(for: .milliseconds(200)) }
-        #expect(b.messages.contains(.ruleError(id: "slow", reason: "slow")))
+        #expect(b.messages.contains(.ruleError(id: "slow", reason: "slow")) == (cost > 50))
     }
 
     /// 短い文でも終わらなくなる形は、保存も判定もしない。ふつうの正規表現は使える
@@ -176,8 +177,11 @@ struct PageTests {
         func health(_ html: String) async throws -> (SampleBrowser, [String: Health], [String]) {
             let b = SampleBrowser()
             try await b.open("https://x.com/home", html)
-            try await Task.sleep(for: .seconds(3.2))
-            for case .health(let groups, let missing) in b.messages.reversed() { return (b, groups, missing) }
+            // 診断は 3 秒後に始まる。遅い Mac でも、届くまで待つ
+            for _ in 0..<200 {
+                for case .health(let groups, let missing) in b.messages.reversed() { return (b, groups, missing) }
+                try await Task.sleep(for: .milliseconds(100))
+            }
             return (b, [:], [])
         }
         let html = Sample.page(posts)
