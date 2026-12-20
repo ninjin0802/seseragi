@@ -86,7 +86,7 @@ enum New {
         """
         <div data-base-ui-portal><div data-open data-side=bottom role=presentation><div id=card data-open data-side=bottom data-base-ui-focusable style="width:324px"><div>\(banner ? "<div id=banner><img></div>" : "")
         <div id=cardbody><div id=cardtop><div id=cardrow><div id=cardface style="width:76px;height:76px;margin-top:-26px"><a href="/sample_user_3"><div><img></div></a></div><div><button id=dm><svg></svg></button><button id=follow><span>\(follow)</span></button></div></div>
-        <div id=cardnames><span><a href="/sample_user_3">作り物</a></span><span><a href="/sample_user_3">@sample_user_3</a></span></div></div><div id=cardabout>作り物の紹介</div>
+        <div id=cardnames><span><a href="/sample_user_3">作り物</a></span><span><a href="/sample_user_3">@sample_user_3</a></span></div></div><div id=cardabout>作り物の紹介<button><svg></svg></button></div>
         <div><div id=cardcounts><a href="/sample_user_3/following"><div><span>1</span><span>フォロー中</span></div></a><a href="/sample_user_3/verified_followers"><div><span>2</span><span>フォロワー</span></div></a></div></div>
         <a id=mutual href="/sample_user_3/followers_you_follow">共通の人</a><div id=brief><button><svg></svg><span>プロフィールの概要</span></button></div></div></div></div></div></div>
         """

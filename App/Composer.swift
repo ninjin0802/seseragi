@@ -84,6 +84,9 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
+    /// 開いたまま背景を変えたとき
+    func paint(_ card: [String]) { Task { _ = await ask("paint", argument: card) } }
+
     /// 次に備える。送信の途中かもしれないので、すぐには止めない
     func rest() {
         work?.cancel()

@@ -401,7 +401,7 @@
 /* アイコンは帯に少しかけ、その横に名前と ID */
 [data-app-now][data-app-on] [data-app-vtop] { position: relative; display: grid !important; grid-template-columns: 56px 1fr; column-gap: 9px !important; row-gap: 0 !important; align-items: start }
 [data-app-now][data-app-on] [data-app-vrow] { display: contents !important }
-[data-app-now][data-app-on] [data-app-vface] { position: relative !important; inset: auto !important; transform: none !important; margin: -18px 0 0 !important; padding: 3px; width: 56px !important; height: 56px !important; box-sizing: border-box; border-radius: 16px !important; background: var(--app-card) !important }
+[data-app-now][data-app-on] [data-app-vcard2] [data-app-vface] { position: relative !important; inset: auto !important; transform: none !important; margin: -18px 0 0 !important; padding: 3px; width: 56px !important; height: 56px !important; box-sizing: border-box; border-radius: 16px !important; background: var(--app-card) !important }
 [data-app-now][data-app-on] [data-app-vface] :is(a, div, img) { position: static !important; display: block; margin: 0 !important; padding: 0 !important; width: 50px !important; height: 50px !important; border: 0 !important; border-radius: 13px !important; clip-path: none !important }
 [data-app-now][data-app-on] [data-app-vnames] { grid-column: 2; grid-row: 1; min-width: 0; margin: 0 !important; padding-top: 5px; gap: 0 !important }
 [data-app-now][data-app-on] [data-app-vnames] > :first-child, [data-app-now][data-app-on] [data-app-vnames] > :first-child * { font-size: 15px !important; line-height: 19px !important; font-weight: 700 !important }

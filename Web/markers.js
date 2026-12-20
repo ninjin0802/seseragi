@@ -207,8 +207,8 @@ const homeTabs = () => {
 
 // 利用者名ではない、1つ目のパス
 const NOT_NAMES = new Set(['home', 'explore', 'search', 'hashtag', 'notifications', 'settings', 'messages', 'i', 'login', 'logout', 'signup',
-  'account', 'compose', 'jobs', 'tos', 'privacy', 'about', 'download', 'share', 'intent', 'who_to_follow', 'follower_requests', 'bookmarks', 'lists', 'communities', 'premium']);
-const PEOPLE_TABS = new Set(['following', 'followers', 'verified_followers', 'followers_you_follow']), ACTIVITY_TABS = new Set(['retweets', 'quotes', 'likes']);
+  'account', 'compose', 'jobs', 'tos', 'privacy', 'about', 'download', 'share', 'intent', 'who_to_follow', 'follower_requests', 'bookmarks', 'lists', 'communities', 'premium', 'oauth', 'en', 'ja']);
+const PEOPLE_TABS = new Set(['following', 'followers', 'verified_followers', 'followers_you_follow']), ACTIVITY_TABS = new Set(['retweets', 'quotes', 'likes']), LIST_TABS = new Set(['members', 'followers']);
 
 /** 画面の種類（仕様 6.2）。login では何もせず、raw では色と書体だけをそろえる */
 function routeOf(path) {
@@ -223,7 +223,7 @@ function routeOf(path) {
   if (path === '/settings/profile') return { page: 'editor' };
   // 投稿や人の並ぶ画面
   if (a === 'communities' || a === 'i' && ['bookmarks', 'history', 'communities', 'topics', 'events'].includes(b)) return { page: 'people' };
-  if (a === 'i' && b === 'lists' && /^\d{1,20}$/.test(c) && p.length === 4) return { page: 'people' };
+  if (a === 'i' && b === 'lists' && /^\d{1,20}$/.test(c) && LIST_TABS.has(p[3]) && p.length === 4) return { page: 'people' };
   if (NOT_NAMES.has(a) || !/^\w{1,15}$/.test(a)) return { page: 'raw' };
   if (b === 'status' && /^\d{1,20}$/.test(c) && p.length === 3) return { page: 'post', id: c };
   if ((PEOPLE_TABS.has(b) && p.length === 2) || (b === 'status' && /^\d{1,20}$/.test(c) && ACTIVITY_TABS.has(p[3]) && p.length === 4)) return { page: 'people' };

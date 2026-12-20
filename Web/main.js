@@ -38,7 +38,7 @@ function checkRoute() {
   if (turning) return false;
   let next = routeOf(location.pathname);
   // 重なった画面の間は、後ろの画面の種類を保つ。ログインの画面では DOM を見ない
-  if (next.page === 'raw' && !IDLE.has(route.page) && isOverlay(location.pathname) && one('row')) next = route;
+  if ((next.page === 'raw' || next.page === 'people' && route.page === 'list') && !IDLE.has(route.page) && isOverlay(location.pathname) && one('row')) next = route;
   if (next.page === route.page && next.id === route.id) return false;
   route = next;
   timers.forEach(clearTimeout);

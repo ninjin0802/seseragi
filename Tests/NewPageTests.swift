@@ -69,6 +69,23 @@ struct NewPageTests {
         #expect(try await b.count("[data-app-post]") == 1)
     }
 
+    /// 利用者名ではない場所や、知らないリストの画面は、一覧として扱わない
+    @Test(arguments: ["/en/privacy", "/oauth/authorize", "/i/lists/1000000000000000001/edit"])
+    func placesThatAreNotProfilesStayRaw(_ path: String) async throws {
+        #expect(try await ready(path, New.page([New.tweet(0)])).count("[data-app-on]") == 0)
+    }
+
+    /// リストの上に重なるメンバーの札では、後ろのリストの種類を変えない
+    @Test func panelsOverAListKeepTheList() async throws {
+        let b = try await ready("/i/lists/1000000000000000001", New.page([New.tweet(0)]))
+        try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=dialog id=over></div>'); history.pushState(null, '', '/i/lists/1000000000000000001/members'); document.querySelector('main').append('')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-on=list]") == 1)
+        try await b.js("document.querySelector('#over').remove()")
+        try await b.settle()
+        #expect(try await b.count("[data-app-on=people]") == 1)
+    }
+
     /// 記事や設定は並びに触らず、色と書体だけをそろえる。ログインの画面には何もしない
     @Test func otherPagesTakeOnlyTheColors() async throws {
         let ask = "const s = getComputedStyle(document.documentElement); return [getComputedStyle(document.body).backgroundColor, s.getPropertyValue('--x-bg-primary').trim() && 'set', s.getPropertyValue('--x-font-brand').trim()]"
@@ -561,7 +578,8 @@ struct NewPageTests {
             for (name, ids) in [("vcard2", ["card"]), ("vcover", cover), ("vbody", ["cardbody"]), ("vtop", ["cardtop"]), ("vface", ["cardface"]), ("vnames", ["cardnames"]), ("vabout", ["cardabout"]), ("deed", ["dm", "follow"])] {
                 #expect(try await b.marked(name) == ids, "\(name)")
             }
-            #expect(try await b.js("return ['dm', 'follow', 'mutual', 'cardcounts', 'brief'].map(id => document.getElementById(id).offsetHeight > 0)") as? [Bool] == [true, true, true, true, false])
+            #expect(try await b.js("return ['dm', 'follow', 'mutual', 'cardcounts', 'cardabout', 'brief'].map(id => document.getElementById(id).offsetHeight > 0)") as? [Bool] == [true, true, true, true, true, false])
+            #expect(try await b.js("return getComputedStyle(document.querySelector('#cardface')).backgroundColor") as? String != "rgba(0, 0, 0, 0)")
             // 名前はアイコンの横。ボタンは名前に重ならない
             #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(); return at('cardnames').left >= at('cardface').right && at('follow').bottom <= at('cardnames').top + 5 && at('follow').right <= at('card').right") as? Bool == true)
         }
@@ -579,6 +597,11 @@ struct NewPageTests {
         // X が帯だけ暗い色で描いても、白い帯に白いアイコンを置かない
         let ink = { (id: String) in try await b.js("return getComputedStyle(document.querySelector('\(id) svg')).color.match(/[\\d.]+/g).slice(0, 3).join()") as? String }
         #expect(try await ink("#share") == ink("#x"))
+        // 次の写真へ移って X が帯を作り直しても、公式の見た目に戻らない
+        try await b.js("const foot = document.querySelector('#foot'); foot.replaceWith(Object.assign(foot.cloneNode(true), { id: 'foot2' })); document.querySelectorAll('#foot2, #foot2 *').forEach(e => [...e.attributes].forEach(a => a.name.startsWith('data-app-') && e.removeAttribute(a.name)))")
+        for _ in 0..<60 where try await b.count("[data-app-deck]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.marked("dockbar") == ["foot2"])
+        #expect(try await b.marked("deck") == ["deck"])
         // いいね済みの色は残す
         #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
         try await b.js("document.querySelector('#answer').click()")
@@ -687,6 +710,9 @@ struct NewPageTests {
         let low = try #require(try await b.js("return window.komado.dress()") as? Double)
         let high = try #require(try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=menu style=\"position:fixed\"><div role=menuitem>投票</div></div>'); return window.komado.dress()") as? Double)
         #expect(high > low + 20 && high < 300)
+        // 長く書いていても、メニューを開いて縮まない
+        let tall = try #require(try await b.js("document.querySelector('form').style.setProperty('min-height', '700px', 'important'); return window.komado.dress()") as? Double)
+        #expect(tall >= 700)
         _ = try await b.js("document.querySelector('textarea').value = '書きかけ'")
         #expect(try await b.js(shows) as? Bool == false)
     }

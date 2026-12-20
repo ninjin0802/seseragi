@@ -47,7 +47,7 @@ function dressNew() {
   // メニューや絵文字の一覧は、開いている間だけ場所を空ける
   const over = one('floating') || (all('dialog').length > 1 && !asks());
   const height = form.getBoundingClientRect().height + 22;
-  return over ? Math.max(560, height) : menu ? Math.min(560, height + menu.scrollHeight + 16) : height;
+  return over ? Math.max(560, height) : menu ? Math.max(height, Math.min(560, height + menu.scrollHeight + 16)) : height;
 }
 /** 背景の色に合わせた、紙の色（仕様 6.14） */
 const tint = new CSSStyleSheet();

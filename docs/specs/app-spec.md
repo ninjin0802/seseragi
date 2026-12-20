@@ -328,12 +328,12 @@ docs/specs/ この仕様書
 | post | `/<利用者>/status/<数字>` | 全部。開いた投稿そのものはミュートしない |
 | profile | `/<利用者>` と、その中の1語の場所すべて（`/all`、`/media` など）。X はタブを増やすことがあるので、知らない名前も同じに扱う | 詰める、広告を隠す。**ミュートはしない**（自分で見に行った画面なので） |
 | lists | `/<利用者>/lists` | 詰める。「新しいリストを見つける」は隠す（`hideSuggestions`） |
-| people | `/<利用者>/following`・`followers`・`verified_followers`・`followers_you_follow`、`/<利用者>/status/<数字>/retweets`・`quotes`・`likes`、`/i/bookmarks`・`/i/history`（ブックマーク）、`/i/communities/…`・`/communities/…`・`/i/topics/…`・`/i/events/…`、`/i/lists/<数字>/<名前>`（メンバーなど） | 詰める、広告を隠す。X の題名の行は隠し、タブは残す |
+| people | `/<利用者>/following`・`followers`・`verified_followers`・`followers_you_follow`、`/<利用者>/status/<数字>/retweets`・`quotes`・`likes`、`/i/bookmarks`・`/i/history`（ブックマーク）、`/i/communities/…`・`/communities/…`・`/i/topics/…`・`/i/events/…`、`/i/lists/<数字>/members`・`followers` | 詰める、広告を隠す。X の題名の行は隠し、タブは残す |
 | editor | `/settings/profile` | 見た目だけ（6.1） |
 | explore | `/explore` | 検索とトレンドで出すものを分ける（6.3）。どちらでもない列から来たときは両方出す。その中の広告だけ隠す（7.3）。投稿の一覧ではないので、timeline の健康診断をしない |
 | **raw** | 上のどれでもないもの全部 | **X の左メニューを隠し、地の色と書体だけをそろえる**（新しい版のみ。2026-12-20）。並びには触らない。自分の利用者名がまだ分からないときは、左メニューも残す |
 
-- `settings`、`messages`、`i`、`login`、`logout`、`account`、`compose`、`jobs`、`tos`、`privacy` などは利用者名ではないので raw。この一覧は `markers.js` に置く
+- `settings`、`messages`、`i`、`login`、`logout`、`account`、`compose`、`jobs`、`tos`、`privacy`、`oauth`、`en`、`ja` などは利用者名ではないので raw。この一覧は `markers.js` に置く
 - ログイン関係の画面は raw とも分け、`login` とする。**スクリプトは DOM も読まない**
 - 写真の拡大や投稿欄は、パスが変わっても元の一覧の上に重なって出る。`role="dialog"` の重なりが出ていて、後ろに元の一覧が残っている間は、**後ろの画面の種類を変えず、作り変えもそのまま保つ**。重なった画面は、写真と動画の拡大（6.1）だけを組み直す
 - 直接その URL を開いて後ろに一覧がないときは raw
