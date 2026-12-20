@@ -232,6 +232,6 @@ function routeOf(path) {
 }
 /** DM の画面の根。X は影の木の中に組む */
 const chatRootOf = () => [...document.querySelectorAll('main *')].find(e => e.shadowRoot?.querySelector('[data-xchat-root]'))?.shadowRoot;
-const chatRowsOf = chat => chat.querySelectorAll('[data-dm-message-row]:not([data-app-side])');
+const chatRowsOf = chat => chat.querySelectorAll('[data-dm-message-row]');
 // 元の一覧の上に重なって出る画面（写真の拡大、投稿欄）
 const isOverlay = path => /^\/compose\//.test(path) || /\/(photo|video)\/\d+\/?$/.test(path) || !!one('dialog');

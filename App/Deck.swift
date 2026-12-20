@@ -113,6 +113,7 @@ final class Deck {
         columns = all
         all.forEach { $0.deck = self }
         settings.changed = { [weak self] in self?.columns.forEach { $0.applySettings() } }
+        settings.painted = { [weak self] in self?.columns.forEach { $0.paint() } }
         mutes.changed = { [weak self] in self?.columns.forEach { $0.pushConfig() } }
     }
 
@@ -270,6 +271,7 @@ struct DeckView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start: [Double]?
     @State private var lift: Lift?
+    @State private var origin = 0.0
     @State private var scroll = ScrollPosition()
     @State private var scrolled = 0.0
     /// 端まで引いている間の、横送りの速さ
@@ -365,10 +367,11 @@ struct DeckView: View {
             .onChanged { drag in
                 if lift == nil, !deck.isPinned(browser), let i = deck.columns.firstIndex(where: { $0 === browser }) {
                     lift = Lift(id: browser.id, from: i, widths: widths)
+                    origin = drag.translation.width // 前の列が収まるのを待つ間に、もう引いていることがある
                     deck.activate(browser)
                 }
                 guard lift?.id == browser.id, lift?.isHeld == true else { return }
-                lift?.pull = drag.translation.width
+                lift?.pull = drag.translation.width - origin
                 let x = drag.location.x, reach = 48.0
                 let speed = x < frame.minX + reach ? x - frame.minX - reach : max(0, x - frame.maxX + reach)
                 drift = (min(max(speed, -reach), reach) / 4).rounded()

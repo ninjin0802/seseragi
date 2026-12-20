@@ -56,6 +56,9 @@ struct BackdropTests {
         settings.backdrop = .water
         store.set(7, forKey: "backdropDepth")
         let again = Settings(store: store)
-        #expect(again.backdrop == .water && again.backdropDepth == 0.6)
+        #expect(again.backdrop == .water && again.backdropDepth == 0.6 && again.photo == nil)
+        // 色を選んで終えても、前の写真に戻せる
+        again.loadPhoto(from: copy)
+        #expect(again.photo != nil)
     }
 }

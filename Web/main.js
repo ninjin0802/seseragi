@@ -56,12 +56,12 @@ function checkRoute() {
 
 // ---- DM（仕様 6.15） ----
 const chatSheet = new CSSStyleSheet();
-let chatFrom = 0, chatTimer;
+let chatFrom = 0, chatTimer, chatSeen = null;
 const chatWatch = new MutationObserver(() => guard(dressChat)());
 /** 見た目を足し、自分と相手の行を分ける。文は読まない。影の木ができる知らせは来ないので、出るまで見に行く */
 function dressChat() {
   clearTimeout(chatTimer);
-  if (route.page !== 'chat') return chatWatch.disconnect();
+  if (route.page !== 'chat') { chatSeen = null; return chatWatch.disconnect(); }
   hideNav();
   sendTheme();
   const chat = chatRootOf(), late = performance.now() - chatFrom > 10000;
@@ -71,13 +71,19 @@ function dressChat() {
     chatTimer = setTimeout(guard(dressChat), late ? 1000 : 60);
     return;
   }
+  chatFrom = performance.now(); // X が組み直す間も、待つ時間を数え直す
   send('health', { groups: { chat: 'ok' }, missing: [] });
-  if (!chat.adoptedStyleSheets.includes(chatSheet)) {
-    chat.adoptedStyleSheets = [...chat.adoptedStyleSheets, chatSheet];
+  if (!chat.adoptedStyleSheets.includes(chatSheet)) chat.adoptedStyleSheets = [...chat.adoptedStyleSheets, chatSheet];
+  if (chat !== chatSeen) {
+    chatSeen = chat;
     chatWatch.disconnect();
     chatWatch.observe(chat, { childList: true, subtree: true });
   }
-  for (const row of chatRowsOf(chat)) row.setAttribute('data-app-side', getComputedStyle(row).justifyContent === 'flex-end' ? 'own' : 'other');
+  // X は行を使い回すので、毎回見直す
+  for (const row of chatRowsOf(chat)) {
+    const side = getComputedStyle(row).justifyContent === 'flex-end' ? 'own' : 'other';
+    if (row.dataset.appSide !== side) row.dataset.appSide = side;
+  }
 }
 
 // ---- 1行ずつ ----
@@ -393,6 +399,9 @@ const sendTheme = () => {
   root.toggleAttribute('data-app-dark', dark);
   send('theme', { dark });
 };
+
+/** X の色だけが変わったとき（夜になった、など） */
+const themeWatch = new MutationObserver(() => guard(() => { if (!turning && (route.page === 'chat' || !IDLE.has(route.page))) sendTheme(); })());
 
 function applyFrame() {
   clearTimeout(pending);
@@ -713,6 +722,7 @@ function disable() {
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet && s !== paints);
   clearTimeout(chatTimer);
   chatWatch.disconnect();
+  themeWatch.disconnect();
   const chat = chatRootOf();
   if (chat) chat.adoptedStyleSheets = chat.adoptedStyleSheets.filter(s => s !== chatSheet);
   clearMarks();
@@ -822,7 +832,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { setConfig: guard(setConfig), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
@@ -845,6 +855,7 @@ Promise.resolve(send('hello')).then(guard(reply => {
   setConfig(reply.config);
   refresher = setInterval(guard(() => refresh()), 5000);
   watcher.observe(document, { childList: true, subtree: true });
+  themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   checkRoute();
   if (!IDLE.has(route.page)) { all('row').forEach(applyRow); applyChrome(); applyFrame(); }
 }));

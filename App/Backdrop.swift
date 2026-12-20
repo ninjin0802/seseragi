@@ -180,6 +180,7 @@ struct BackdropRow: View {
                 }
             }
         }
+        .onAppear { settings.loadPhoto() }
         .fileImporter(isPresented: $picks, allowedContentTypes: [.image]) { result in
             guard let url = try? result.get() else { return }
             Task { failed = !(await settings.setPhoto(from: url)) }

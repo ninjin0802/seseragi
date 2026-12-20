@@ -11,10 +11,12 @@ final class Settings {
     static let columnRange = 1...10
     @ObservationIgnored private let store: UserDefaults
     @ObservationIgnored var changed: () -> Void = {}
+    /// 背景の濃さだけが変わった。スライダーを引く間に何度も呼ばれるので、軽いものだけを更新する
+    @ObservationIgnored var painted: () -> Void = {}
 
     var appearance: Look { didSet { store.set(appearance.rawValue, forKey: "appearance"); changed() } }
     var backdrop: Backdrop { didSet { store.set(backdrop.rawValue, forKey: "backdrop"); changed() } }
-    var backdropDepth: Double { didSet { store.set(backdropDepth, forKey: "backdropDepth"); changed() } }
+    var backdropDepth: Double { didSet { store.set(backdropDepth, forKey: "backdropDepth"); painted() } }
     private(set) var photo: Photo?
     var pageZoom: Double { didSet { store.set(pageZoom, forKey: "pageZoom"); changed() } }
     var hideAds: Bool { didSet { store.set(hideAds, forKey: "hideAds"); changed() } }
@@ -72,6 +74,9 @@ final class Settings {
     }
 
     static func isName(_ text: String) -> Bool { text.wholeMatch(of: /[A-Za-z0-9_]{1,15}/) != nil }
+
+    /// 前に選んだ写真を、要るときに読む
+    func loadPhoto(from url: URL = Photo.url) { if photo == nil { photo = Photo(url: url) } }
 
     /// 写真を写して、背景にする。開けなければ false
     func setPhoto(from original: URL, to url: URL = Photo.url) async -> Bool {

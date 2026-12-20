@@ -28,6 +28,14 @@ struct NewPageTests {
         _ = try await b.js(find + "chat.querySelector('#rows').insertAdjacentHTML('beforeend', '<div data-dm-message-row style=\"display:flex;justify-content:flex-end\">架空の文</div>')")
         for _ in 0..<60 where try await b.js(find + "return !!chat.querySelector('#rows > :last-child[data-app-side]')") as? Bool != true { try await Task.sleep(for: .milliseconds(50)) }
         #expect(try await b.js(find + "return chat.querySelector('#rows').lastElementChild.dataset.appSide") as? String == "own")
+        // X が行を使い回しても、付け直す
+        _ = try await b.js(find + "const row = chat.querySelector('#rows').firstElementChild; row.style.justifyContent = 'flex-end'; row.append('')")
+        for _ in 0..<60 where try await b.js(find + "return chat.querySelector('#rows').firstElementChild.dataset.appSide") as? String != "own" { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.js(find + "return chat.querySelector('#rows').firstElementChild.dataset.appSide") as? String == "own")
+        // 明るさだけが変わっても、ついていく
+        _ = try await b.js("document.documentElement.dataset.theme = 'dark'")
+        for _ in 0..<60 where !b.messages.contains(.theme(dark: true)) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(b.messages.contains(.theme(dark: true)))
         // DM の欄で打った n や r は、投稿の近道にならない
         let before = b.messages.count
         _ = try await b.js(find + "for (const key of ['n', 'r']) chat.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))")
@@ -44,6 +52,9 @@ struct NewPageTests {
         let rows = New.page([New.tweet(0)], theme: "light"), ask = "return getComputedStyle(document.body).backgroundColor"
         #expect(try await ready("/home", rows).js(ask) as? String == "rgb(255, 255, 255)")
         #expect(try await ready("/home", rows, ["paper": ["rgb(230 240 250)", "rgb(20 30 40)"]]).js(ask) as? String == "rgb(230, 240, 250)")
+        let c = try await ready("/home", rows)
+        _ = try await c.js("return window.komado.paint(['rgb(230 240 250)', 'rgb(20 30 40)'])")
+        #expect(try await c.js(ask) as? String == "rgb(230, 240, 250)")
         let b = try await ready("/home", rows, ["wall": true])
         #expect(try await b.js(ask) as? String == "rgba(0, 0, 0, 0)")
         #expect(try await b.js("return getComputedStyle(document.documentElement).backgroundColor") as? String == "rgba(0, 0, 0, 0)")

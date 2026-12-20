@@ -145,8 +145,14 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         controller.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
     }
 
+    private var paper: [String] { [false, true].compactMap { settings.backdrop.tint(settings.backdropDepth, dark: $0)?.css } }
+
+    func paint() {
+        if settings.backdrop != .photo { Task { _ = await call("return window.komado?.paint(paper)", ["paper": paper]) } }
+    }
+
     var config: [String: Any] {
-        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": settings.refreshSeconds, "hideSuggestions": settings.hideSuggestions, "wall": settings.backdrop == .photo, "paper": [false, true].compactMap { settings.backdrop.tint(settings.backdropDepth, dark: $0)?.css }, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
+        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": settings.refreshSeconds, "hideSuggestions": settings.hideSuggestions, "wall": settings.backdrop == .photo, "paper": paper, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
          "mutes": mutes.rules.filter { $0.stopped == nil && !$0.isExpired() }.map(\.payload)]
     }
 
