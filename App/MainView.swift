@@ -38,6 +38,8 @@ struct MainView: View {
             // アカウントの板の外を押したら閉じる
             .overlay { if showsAccounts { Color.clear.contentShape(.rect).onTapGesture { showsAccounts = false }.accessibilityHidden(true) } }
         }
+        .overlay { if let browser = deck.columns.first(where: \.isViewing) { Viewer(deck: deck, browser: browser).transition(.opacity) } }
+        .animation(.easeOut(duration: 0.18), value: deck.columns.contains(where: \.isViewing))
         .background {
             Paper(isBare: true).ignoresSafeArea()
                 .background { Color.clear.onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom) } action: { room = $0 } }
@@ -59,6 +61,23 @@ struct MainView: View {
         }
         .toolbar(removing: .title)
         .environment(deck.settings)
+    }
+}
+
+/// 写真と動画の拡大。列のページを、そのまま窓いっぱいに移す（仕様 6.1）
+private struct Viewer: View {
+    let deck: Deck, browser: Browser
+
+    var body: some View {
+        // 列が 1 つのときは、列にいるときと同じく、ページの上をウィンドウバーの後ろへ入れる
+        let hasBar = deck.isSingle
+        GeometryReader { space in
+            WebView(view: browser.webView, top: hasBar ? space.safeAreaInsets.top : 0).ignoresSafeArea(edges: hasBar ? .top : [])
+        }
+        .background { Rectangle().fill(.regularMaterial).ignoresSafeArea() }
+        // 移すと、キーの届く先が外れる。矢印と Esc は X が受け取る
+        .onAppear { browser.focusPage() }
+        .onDisappear { if deck.composer == nil { browser.focusPage() } }
     }
 }
 
@@ -88,7 +107,7 @@ struct ColumnView: View {
             }
             GeometryReader { space in
                 if browser.pull > 0 || browser.isPulling { PullMark(distance: browser.pull, isBusy: browser.isPulling) }
-                WebView(view: browser.webView, top: space.safeAreaInsets.top)
+                WebView(view: browser.webView, top: space.safeAreaInsets.top, isAway: browser.isViewing)
                     // 覆うだけだと、X の黒い画面がウィンドウバーのガラスに映る
                     .opacity(browser.isStarting ? 0 : 1)
                     // 写しには、ウィンドウバーの後ろに入る高さが含まれない

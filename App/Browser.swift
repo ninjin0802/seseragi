@@ -47,6 +47,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     @ObservationIgnored private var renewing: URL?
     /// ページを丸ごと読み込んでいて、まだ一覧が出ていない。X の起動画面を見せないために使う（仕様 6.1）
     private(set) var isStarting: Bool
+    /// 写真か動画を拡大しているか。その間は、ページを列から窓いっぱいへ移す
+    private(set) var isViewing = false { didSet { if isViewing != oldValue { clear() } } }
     @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var isReturning = false
     var notice: String?
@@ -166,9 +168,13 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .dark: NSAppearance(named: .darkAqua)
         }
         webView.pageZoom = settings.pageZoom
-        // 写真はページに渡さず、ページのほうを透かす。公開の方法がないので、使えない版ではふつうの地のままにする
-        if webView.responds(to: Selector(("_setDrawsBackground:"))) { webView.setValue(settings.backdrop != .photo, forKey: "drawsBackground") }
+        clear()
         pushConfig()
+    }
+
+    /// 写真の背景と、写真の拡大では、ページを透かす。公開の方法がないので、使えない版ではふつうの地のままにする
+    private func clear() {
+        if webView.responds(to: Selector(("_setDrawsBackground:"))) { webView.setValue(settings.backdrop != .photo && !isViewing, forKey: "drawsBackground") }
     }
 
     func matchWindow() {
@@ -246,6 +252,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             missing = names
             if isBroken { log.error("broken markers \(names.joined(separator: ","), privacy: .public)") }
         case .theme(let dark): isDark = dark
+        case .viewing(let on): isViewing = on
         case .stats(let ads, let count): hidden = (ads, count)
         case .ruleError(let id, let reason): if reason == "slow" { mutes.stop(id) }
         }
@@ -464,6 +471,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         // 取り直しの途中で、利用者が読み直した
         if renewal.step != .reloading { advance(.stopped, renewal.stamp) }
         startTask?.cancel()
+        isViewing = false
         isStarting = !settings.plainMode && !isReturning && cover == nil
         startTask = Task {
             try? await Task.sleep(for: .seconds(8))
@@ -504,12 +512,32 @@ func chooseFiles(_ parameters: WKOpenPanelParameters) async -> [URL]? {
     return await panel.begin() == .OK ? panel.urls : nil
 }
 
+/// ページの入れ物。ページを別の入れ物へ移せるよう、自分の大きさが決まってから受け取る。一瞬でも大きさが 0 になると、X が一覧を組み直して位置が動く
+final class Perch: NSView {
+    var page: WKWebView? { didSet { if page !== oldValue { isTaken = false; settle() } } }
+    private var isTaken = false
+
+    override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); settle() }
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); settle() }
+
+    /// 受け取るのは 1 回だけ。あとから別の入れ物へ移ったものは取り返さない
+    private func settle() {
+        guard let page, window != nil, !bounds.isEmpty else { return }
+        if !isTaken { isTaken = true; page.frame = bounds; addSubview(page) }
+        if page.superview === self, page.frame != bounds { page.frame = bounds }
+    }
+}
+
 struct WebView: NSViewRepresentable {
     let view: WKWebView
     /// ウィンドウバーの後ろに入る高さ。X の置く位置をその分だけ下げる
     var top = 0.0
-    func makeNSView(context: Context) -> WKWebView { view }
-    func updateNSView(_ view: WKWebView, context: Context) {
+    /// 今はよその入れ物にいる
+    var isAway = false
+    func makeNSView(context: Context) -> Perch { Perch() }
+    func updateNSView(_ perch: Perch, context: Context) {
+        perch.page = isAway ? nil : view
+        if isAway { return }
         view.obscuredContentInsets.top = top
         // 列が 1 つと 2 つ以上の間で入れ物が替わるとき、前の入れ物の値が残ることがある
         Task { if view.obscuredContentInsets.top != top { view.obscuredContentInsets.top = top } }

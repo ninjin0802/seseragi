@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import Komado
 
 struct AppTests {
@@ -24,6 +25,32 @@ struct AppTests {
         #expect(!isComposing("/home") && !isComposing("/composer"))
     }
 
+    /// ページを別の入れ物へ移す途中で、大きさが 0 にならない。なると X が一覧を組み直し、見ていた位置が動く
+    @MainActor @Test func pagesNeverShrinkToNothingWhileMoving() {
+        final class Page: WKWebView {
+            var sizes: [NSSize] = []
+            override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); sizes.append(size) }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: .borderless, backing: .buffered, defer: true)
+        let page = Page(frame: .zero), column = Perch(frame: NSRect(x: 0, y: 0, width: 300, height: 500)), wide = Perch(frame: .zero)
+        window.contentView?.addSubview(column)
+        column.page = page
+        #expect(page.superview === column && page.frame.size == column.frame.size)
+        page.sizes = []
+        column.page = nil
+        window.contentView?.addSubview(wide)
+        wide.page = page
+        #expect(page.superview === column)
+        wide.setFrameSize(NSSize(width: 900, height: 600))
+        #expect(page.superview === wide)
+        column.setFrameSize(NSSize(width: 310, height: 500))
+        #expect(page.superview === wide && page.frame.width == 900)
+        column.page = page
+        wide.setFrameSize(NSSize(width: 800, height: 600))
+        #expect(page.superview === column && page.frame.width == 310)
+        #expect(page.sizes.allSatisfy { $0.width >= 300 && $0.height >= 500 })
+    }
+
     @Test func refusesOddMessages() {
         #expect(PageMessage(["type": "compose", "replyTo": ""]) == .compose(replyTo: nil))
         #expect(PageMessage(["type": "compose", "replyTo": "1&text=a"]) == nil)
@@ -32,7 +59,7 @@ struct AppTests {
                           ["type": "selfLinks", "profile": "/a/../b"], ["type": "selfLinks", "profile": "//evil.example"],
                           ["type": "listName", "listId": "1", "name": String(repeating: "a", count: 201)],
                           ["type": "home", "tab": "other", "names": ["a"], "index": 1], ["type": "home", "tab": "other", "names": [String](), "index": -2],
-                          ["type": "theme", "dark": "yes"], ["type": "stats", "ads": -1, "mutes": 0],
+                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "stats", "ads": -1, "mutes": 0],
                           ["type": "health", "groups": ["ads": "evil"], "missing": [String]()]] as [Any] {
             #expect(PageMessage(body) == nil)
         }

@@ -604,10 +604,31 @@ struct NewPageTests {
         #expect(try await b.marked("deck") == ["deck"])
         // いいね済みの色は残す
         #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
-        try await b.js("document.querySelector('#answer').click()")
+        // 書き込み欄は一覧の上に出るので、返信を押したら拡大は閉じる
+        try await b.js("document.querySelector('#x').onclick = () => { history.back(); document.querySelector('#layer').remove(); }; document.querySelector('#answer').click()")
         try await b.settle()
         #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+        #expect(b.messages.last { if case .viewing = $0 { true } else { false } } == .viewing(false))
         #expect(try await b.count("[data-app-on=home]") == 1)
+    }
+
+    /// 拡大でページが窓いっぱいに広がり、また戻るまで、後ろの一覧の幅は変わらない。X に組み直されると、見ていた位置が動く
+    @Test func theListStaysPutWhileViewing() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light"))
+        let width = { try await b.js("return document.querySelector('#list').getBoundingClientRect().width") as? Double }
+        let usual = try await width(), frame = b.web.frame
+        try await b.js("window.widths = []; new ResizeObserver(() => widths.push(document.querySelector('#list').getBoundingClientRect().width)).observe(document.querySelector('#list')); history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html)", ["html": New.viewer])
+        for _ in 0..<60 where !b.messages.contains(.viewing(true)) { try await Task.sleep(for: .milliseconds(50)) }
+        b.web.setFrameSize(NSSize(width: frame.width * 3, height: frame.height))
+        for _ in 0..<60 where try await b.js("return innerWidth") as? Double == Double(frame.width) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await width() == usual)
+        try await b.js("history.back(); document.querySelector('#layer').remove()")
+        for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await width() == usual)
+        b.web.setFrameSize(frame.size)
+        for _ in 0..<60 where try await b.count("[data-app-viewing]") == 1 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.count("[data-app-viewing]") == 0)
+        #expect(try await b.js("return [...new Set(widths)].length") as? Int == 1)
     }
 
     /// 中身がまだの札や、ほかの板には触らない

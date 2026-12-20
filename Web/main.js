@@ -26,9 +26,10 @@ function clearMarks() {
   root.removeAttribute('data-app-dressed');
   root.removeAttribute('data-app-bare');
   root.removeAttribute('data-app-veil');
+  narrow();
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
-    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout', 'viewer', 'stage', 'dockbar', 'deck', 'knob']) {
+    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout', 'viewer', 'stage', 'dockbar', 'deck', 'knob', 'replies']) {
     for (const e of document.querySelectorAll(`[data-app-${name}]`)) e.removeAttribute(`data-app-${name}`);
   }
 }
@@ -520,7 +521,11 @@ const compose = (replyTo = '') => { delete last.compose; send('compose', { reply
 function reply(post) {
   // 写真の拡大では、投稿の番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
   const id = (!post ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
-  if (/^\d{1,20}$/.test(id)) compose(id);
+  if (/^\d{1,20}$/.test(id)) {
+    compose(id);
+    // 書き込み欄は一覧の上に出るので、窓いっぱいの拡大は閉じる
+    document.querySelector('[data-app-knob] button:has([data-icon="icon-close-md"])')?.click();
+  }
   return !!id;
 }
 const onClick = event => {

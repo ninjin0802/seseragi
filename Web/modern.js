@@ -30,6 +30,12 @@ function dressNewPost(post) {
   if (!opened && !one('video', post) && media && one('photo', media)) mark(media, 'photos');
   const verbs = post.querySelector('[data-engagement-action="reply"]')?.parentElement;
   if (verbs && !broken.has('actions')) mark(verbs, opened ? 'verbs' : 'actions');
+  // 開いた投稿の下に付く、X の返信欄（返信は手元の書き込み欄で書く）と、有料の分析への誘い
+  if (opened) [...verbs?.parentElement.parentElement.children ?? []].forEach(e => {
+    if (e.contains(verbs)) return;
+    if (e.querySelector('form [data-composer]')) e.toggleAttribute('data-app-gone', true);
+    else if (e.querySelector('a[data-slot="xds-button"][href$="/account_analytics"]')) e.toggleAttribute('data-app-gone', config.hideAds);
+  });
   if (opened) mark(all('permalink', post).find(a => a.id && !around('quote', a))?.parentElement, 'stamp');
 }
 
@@ -117,7 +123,7 @@ function dressNewCard(card) {
 /** 写真と動画の拡大。写真の面と、下のボタンの列と、上の角のボタンを見分ける */
 function dressViewer() {
   const bar = VIEWING.test(location.pathname) && document.querySelector('[role="dialog"] [data-engagement-action="reply"]')?.closest('[role="group"]'), box = bar && around('dialog', bar);
-  if (!box) return;
+  if (!box) return narrow();
   let foot = bar;
   while (foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
   const parts = [...foot.parentElement.children], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
@@ -127,6 +133,29 @@ function dressViewer() {
   mark(foot, 'dockbar');
   mark(stage, 'stage');
   parts.forEach(e => e !== foot && e !== stage && e.querySelector('button') && mark(e, 'knob'));
+  const side = foot.parentElement.nextElementSibling ?? foot.parentElement.parentElement.nextElementSibling;
+  if (side && box.contains(side) && side.querySelector('section')) mark(side, 'replies');
+  widen();
+}
+/** 拡大の間、アプリはページを窓いっぱいに広げる。後ろの一覧は元の幅のまま留める。組み替わると、見ていた位置が動く */
+let isWide = false, usual = 0;
+function widen() {
+  if (isWide) return;
+  isWide = true;
+  if (!root.hasAttribute('data-app-viewing')) {
+    usual = innerWidth;
+    root.style.setProperty('--app-list', `${one('column')?.getBoundingClientRect().width ?? innerWidth}px`);
+    root.setAttribute('data-app-viewing', '');
+  }
+  send('viewing', { on: true });
+}
+/** 留めを外すのは、ページの幅が戻ってから */
+function narrow() {
+  if (!isWide) return;
+  isWide = false;
+  send('viewing', { on: false });
+  const free = () => isWide || root.removeAttribute('data-app-viewing');
+  if (innerWidth === usual) free(); else addEventListener('resize', free, { once: true });
 }
 
 /** 広告かどうかは、行の名前に書いてある */
