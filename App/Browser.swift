@@ -80,6 +80,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// ページを丸ごと読み込んだ時刻
     @ObservationIgnored private var loaded = Date.now
     @ObservationIgnored private var tidied = Date.distantPast
+    @ObservationIgnored private var isTidying = false
 
     /// ログインして、X の画面が動いている
     var isReady: Bool { page != .login && !settings.plainMode }
@@ -277,7 +278,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .compose(let id): compose(replyTo: id)
         case .peek(let name?, let box): showPeek(name, box)
         case .peek(nil, _): leavePeek()
-        case .refresh: autoReload()
+        case .refresh(let quick): autoReload(quick: quick)
         case .shown: Task { [stamp = renewal.stamp, startTask] in try? await Task.sleep(for: .milliseconds(400)); advance(.done, stamp); if startTask == self.startTask { isStarting = false }; if wantsLists { wantsLists = false; go(.lists) }; await deck?.prepareDesk() }
         case .health(let groups, let names):
             health = groups
@@ -340,8 +341,11 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         if webView.url == nil { start() } else if page == .lists { load("/home") } else if let home = Renewal.wayBack(from: webView.url, to: renewing) { webView.load(URLRequest(url: home)) } else { webView.reload() }
     }
 
-    private func autoReload() {
-        guard renewal.step == .idle, peekBox == nil, restUntil < .now else { return }
+    /// quick は、もう届いている新着を出すか、上へ戻るだけで、通信が起きない。休んでいる間も行う
+    private func autoReload(quick: Bool) {
+        guard renewal.step == .idle, peekBox == nil else { return }
+        if quick { Task { await renew(quick: true) }; return }
+        guard restUntil < .now else { return }
         // 省電力モードでは 2 分に 1 回まで
         if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
         Task { await renew(reloads: isStale) }
@@ -355,19 +359,20 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         return touches.allSatisfy { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 60 }
     }
 
-    /// WebKit がため込んだ分を手放させる（仕様 6.17）。したら true
-    func tidy() async -> Bool {
-        guard max(tidied, loaded).timeIntervalSinceNow < -180, page != .login, cover == nil, !isStarting, renewal.step == .idle, !isViewing, composer == nil, peekBox == nil,
-              await call("return window.komado?.isResting(10000) && !window.komado.isPlaying()") as? Bool == true,
-              let image = try? await webView.takeSnapshot(configuration: nil), renewal.step == .idle, !isViewing else { return false }
+    /// WebKit がため込んだ分を手放させる時か（仕様 6.17）
+    var needsTidying: Bool { WKWebView.canReleaseSpare && !isTidying && max(tidied, loaded).timeIntervalSinceNow < -180 && page != .login && !isStarting && renewal.step == .idle && !isViewing && composer == nil && peekBox == nil }
+
+    func tidy() async {
+        isTidying = true
+        defer { isTidying = false }
+        guard await call("return window.komado?.isResting(10000) && !window.komado.isPlaying()") as? Bool == true, !isViewing, composer == nil, peekBox == nil, let stamp = await putCover() else { return }
         tidied = .now
-        // 片づけた直後の 1 コマは、ページがまっ白になる。写しの下で行う
-        cover = image
+        // 片づけた直後の 1 コマは、ページがまっ白になる。写しが画面に出てから、その下で行う
         try? await Task.sleep(for: .milliseconds(150))
-        let isDone = webView.releaseSpare()
+        guard renewal.stamp == stamp else { return }
+        webView.releaseSpare()
         try? await Task.sleep(for: .milliseconds(500))
-        if renewal.step == .idle { cover = nil }
-        return isDone
+        advance(.done, stamp)
     }
 
     /// 通知の一覧を取り直し、増えた行の種類を知らせる。窓が隠れていても行う（仕様 6.16）。使っている途中など、見分けられなければ false
@@ -386,23 +391,30 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         Task { await renew() }
     }
 
+    /// 今の画面の写しを重ねる。重ねたら、外すときに advance へ渡す番号を返す。重ねるのは一度に 1 つだけ
+    private func putCover() async -> Int? {
+        guard renewal.begin() else { return nil }
+        watch()
+        let stamp = renewal.stamp, image = try? await webView.takeSnapshot(configuration: nil)
+        guard advance(image == nil ? .failed : .covered, stamp), let image else { return nil }
+        cover = image
+        return renewal.stamp
+    }
+
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
     /// 読み直さずに取り直せたら true
     @discardableResult
-    private func renew(reloads: Bool = false) async -> Bool {
-        guard renewal.begin() else { return false }
-        watch()
-        var stamp = renewal.stamp
-        let image = try? await webView.takeSnapshot(configuration: nil)
-        guard advance(image == nil ? .failed : .covered, stamp), let image else { return false }
-        cover = image
-        stamp = renewal.stamp
-        renewing = page == .lists ? nil : webView.url
+    private func renew(reloads: Bool = false, quick: Bool = false) async -> Bool {
+        guard let stamp = await putCover() else { return false }
+        let here = webView.url
+        renewing = page == .lists ? nil : here
         // 写しが画面に出る前にページが動くと、まっ白な画面が見える
         try? await Task.sleep(for: .milliseconds(120))
         guard renewal.stamp == stamp else { return false }
+        // その間に利用者が別の画面へ移った。移った先には触らない
+        guard webView.url == here else { advance(.stopped, stamp); return false }
         // 失敗と同じ道で、写しを重ねたまま丸ごと読み直す
-        let isDone = reloads ? false : await call("return window.komado?.renew()") as? Bool == true
+        let isDone = reloads ? false : await call("return window.komado?.renew(quick)", ["quick": quick]) as? Bool == true
         return advance(isDone ? .done : .failed, stamp) && isDone
     }
 
@@ -596,12 +608,11 @@ extension WKWebView {
     static var canReleaseSpare: Bool { instancesRespond(to: rest) && instancesRespond(to: wake) }
 
     /// 休ませる前の片づけ（使っていないメモリ、展開した画像、組み立てたスクリプトを捨てる）だけをさせて、すぐ起こす。1 コマだけ白くなるので、写しの下で呼ぶ。自分のページだけに効く。公開の方法がないので、使えない版では何もしない
-    func releaseSpare() -> Bool {
-        guard Self.canReleaseSpare else { return false }
+    func releaseSpare() {
+        guard Self.canReleaseSpare else { return }
         let done: @convention(block) () -> Void = {}
         perform(Self.rest, with: done)
         perform(Self.wake) // 返事を待つと、その 2.5 秒の間まっ白になる
-        return true
     }
 }
 

@@ -406,7 +406,7 @@ struct PageTests {
         try await b.open("https://x.com/home", Sample.page((0..<30).map { _ in SamplePost() }))
         // 30 秒たつまでは頼まない。たったら、アプリに1回だけ読み直しを頼む
         let move = "const go = async (y, own) => { await new Promise(r => setTimeout(r, own ? 0 : 1200)); if (own) dispatchEvent(new WheelEvent('wheel')); scrollTo(0, y); await new Promise(r => setTimeout(r, 100)); }; "
-        func asked() -> Int { b.messages.filter { $0 == .refresh }.count }
+        func asked() -> Int { b.messages.filter { if case .refresh = $0 { true } else { false } }.count }
         #expect(try await b.js("return window.komado.refresh()") as? Bool == false)
         try await b.js("window.komado.refresh(0); window.komado.refresh()")
         try await b.settle() // 知らせは、呼び出しの返事より遅れて届くことがある
@@ -704,9 +704,8 @@ struct PageTests {
         await new Promise(r => setTimeout(r, 1200));
         const from = scrollY;
         window.path.length = 0;
-        const asked = window.komado.refresh(), stays = scrollY === 3000, list = document.querySelector('#list'), rows = [...list.children];
-        addEventListener('popstate', () => list.replaceChildren(...location.pathname === '/home' ? rows : []));
-        const ok = await window.komado.renew(), near = scrollY < innerHeight;
+        const asked = window.komado.refresh(), stays = scrollY === 3000;
+        const ok = await window.komado.renew(true), near = scrollY < innerHeight;
         await new Promise(r => setTimeout(r, 2500));
         return [from === 3000 && asked && stays, ok, near, Math.max(...window.path) < innerHeight, scrollY === 0]
         """) as? [Bool]

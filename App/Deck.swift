@@ -138,7 +138,10 @@ final class Deck {
         tidyTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(15))
-                for column in self?.columns ?? [] where await column.tidy() { try? await Task.sleep(for: .seconds(3)) }
+                for column in self?.columns ?? [] where column.needsTidying {
+                    Task { await column.tidy() } // 1 つの列が止まっても、ほかの列を待たせない
+                    try? await Task.sleep(for: .seconds(3))
+                }
             }
         }
     }
@@ -172,9 +175,9 @@ final class Deck {
         while newCalls > 0, !closed {
             let count = newCalls
             newCalls = 0
-            let names = await callers(count)
+            let names = await callers(count), left = min(count, unread.chats) // 調べている間に、ほかの端末で読まれた分は知らせない
             if closed { return }
-            post(noticeText((0..<count).map { News(.chat, names.indices.contains($0) ? names[$0] : "") }, chosen: [.chat]), opens: .chat)
+            post(noticeText((0..<left).map { News(.chat, names.indices.contains($0) ? names[$0] : "") }, chosen: [.chat]), opens: .chat)
         }
     }
 

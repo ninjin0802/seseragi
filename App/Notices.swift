@@ -53,6 +53,7 @@ struct Unread {
     private var last: (notices: Int, chats: Int)?
     /// 増えたのに、まだ知らせていない通知の数。読まれて減ったら、その分は知らせない
     private(set) var waiting = 0
+    var chats: Int { last?.chats ?? 0 }
 
     /// 増えた DM の数を返す
     mutating func update(notices: Int, chats: Int) -> Int {

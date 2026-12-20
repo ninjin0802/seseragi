@@ -457,7 +457,7 @@ struct NewPageTests {
         #expect(told().isEmpty)
         try await b.js("""
         const add = (key, inside) => { const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-' + key; if (inside) e.innerHTML = inside; document.querySelector('#list').prepend(e); return e; };
-        add('a').querySelector('svg').dataset.icon = 'icon-heart-fill'; const b = add('b'); b.querySelector('svg').dataset.icon = 'icon-repost-fill'; b.querySelector('span').innerHTML = '<a href="/sample_user_2"></a><a href="/sample_user_2"> 作り物\\n二 </a>さんがリポスト'; add('c', post); count();
+        const a = add('a'); a.querySelector('svg').dataset.icon = 'icon-heart-fill'; a.querySelector('span').innerHTML = '<a href="/sample_user_3"><img alt=花></a><a href="/sample_user_3/status/1">作り物の文</a>'; const b = add('b'); b.querySelector('svg').dataset.icon = 'icon-repost-fill'; b.querySelector('span').innerHTML = '<a href="/sample_user_2"></a><a href="/sample_user_2"> 作り物\\n二 </a>さんがリポスト'; add('c', post); count();
         """, ["post": New.post(3)])
         for _ in 0..<50 where told().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         #expect(told() == [[News(.reply, "作り物"), News(.repost, "作り物 二"), News(.like)]])
@@ -478,8 +478,8 @@ struct NewPageTests {
         let b = try await ready("/i/chat", New.chat)
         try await b.js("""
         const root = [...document.querySelectorAll('main *')].find(e => e.shadowRoot).shadowRoot;
-        const row = (i, name, when) => `<div data-testid=dm-conversation-item-${i}><a role=option><div id=_xchat-embed-${i}><span><span></span><b>${name}</b></span></div><span>${when}</span><span>作り物の文</span></a></div>`;
-        root.firstElementChild.insertAdjacentHTML('beforeend', row(0, '作り物 一', '5時間') + row(1, ' 作り物 二 ', '3分') + row(2, '作り物 三', '10秒') + row(3, '作り物 四', '2日'));
+        const row = (i, name, when) => `<div data-testid=dm-conversation-item-${i}><a role=option><div id=_xchat-embed-${i}><span><span></span><b>${name}</b></span><span>${when}</span><span>今</span></div></a></div>`;
+        root.firstElementChild.insertAdjacentHTML('beforeend', row(0, '作り物 一', '5時間') + row(1, ' 作り物 二 ', '2分') + row(2, '作り物 三', '10秒') + row(3, '作り物 四', '30分') + row(4, '作り物 五', '12月3日'));
         """)
         #expect(try await b.js("return window.komado.callers(1)") as? [String] == ["作り物 二"])
         #expect(try await b.js("return window.komado.callers(5)") as? [String] == ["作り物 二", "作り物 三"])
@@ -490,7 +490,8 @@ struct NewPageTests {
     @Test func pageLivesOnAfterTidying() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
         #expect(try await b.js("return window.komado.isResting(10000)") as? Bool == true)
-        #expect(WKWebView.canReleaseSpare && b.web.releaseSpare())
+        #expect(WKWebView.canReleaseSpare)
+        b.web.releaseSpare()
         try await Task.sleep(for: .seconds(1))
         try await b.js("window.kept = 1; document.querySelector('[role=article]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
         #expect(try await b.js("return window.kept") as? Int == 1)
@@ -530,8 +531,17 @@ struct NewPageTests {
         #expect(try await b.hiddenKeys() == ["leading-row"])
         #expect(try await b.js("let hits = 0; window.hits = () => hits; document.querySelector('li button').addEventListener('click', e => { hits++; e.target.closest('li').remove(); }); window.komado.refresh(1e9); return hits") as? Int == 0)
         try await b.settle()
-        #expect(b.messages.contains(.refresh)) // アプリが写しを重ねてから、renew で押す。何もない画面は通らない
-        #expect(try await b.js("window.went = 0; addEventListener('popstate', () => window.went++); return await window.komado.renew() && window.hits() === 1 && window.went === 0") as? Bool == true)
+        #expect(b.messages.contains(.refresh(quick: true))) // アプリが写しを重ねてから、renew で押す。何もない画面は通らない
+        #expect(try await b.js("window.went = 0; addEventListener('popstate', () => window.went++); return await window.komado.renew(true) && window.hits() === 1 && window.went === 0") as? Bool == true)
+    }
+
+    /// 押しても消えない行を押し続けない（ずっと写しのままになる）。写しの間に送り始めた人を、上へ引き戻さない
+    @Test func newPostsNeverTrapTheReader() async throws {
+        let b = try await ready("/home", New.page([New.news] + (0..<30).map { New.tweet($0) }), ["autoRefresh": true])
+        #expect(try await b.js("window.hits = 0; document.querySelector('li button').addEventListener('click', () => window.hits++); const ok = await window.komado.renew(true); return ok && window.hits === 1 && !window.komado.refresh()") as? Bool == true)
+        try await b.open("https://x.com/home", New.page([New.news] + (0..<30).map { New.tweet($0) }))
+        let y = try await b.js("document.querySelector('li button').addEventListener('click', e => { e.target.closest('li').remove(); setTimeout(() => { dispatchEvent(new WheelEvent('wheel')); scrollTo(0, 600); }, 30); }); await window.komado.renew(true); await new Promise(r => setTimeout(r, 2500)); return scrollY") as? Int
+        #expect(y == 600)
     }
 
     /// 名前は書いた人が決められる。似た文字のボタンは押さない

@@ -46,7 +46,7 @@ enum PageMessage: Equatable {
     case face(url: String, image: Data)
     case home(HomeTab, names: [String], index: Int)
     case compose(replyTo: String?)
-    case refresh, shown
+    case refresh(quick: Bool), shown
     case peek(name: String?, box: CGRect)
     case health([String: Health], missing: [String])
     case theme(dark: Bool)
@@ -83,7 +83,9 @@ enum PageMessage: Equatable {
             guard let tab = text("tab").flatMap(HomeTab.init), let names = body["names"] as? [String], let index = body["index"] as? Int,
                   names.count <= 20, names.allSatisfy({ $0.count <= 100 }), names.indices.contains(index) || (index == -1 && tab == .unknown) else { return nil }
             self = .home(tab, names: names, index: index)
-        case "refresh": self = .refresh
+        case "refresh":
+            guard let quick = body["quick"] as? Bool else { return nil }
+            self = .refresh(quick: quick)
         case "shown": self = .shown
         case "peek":
             guard let name = body["name"] as? String, !name.isEmpty else { self = .peek(name: nil, box: .zero); return }

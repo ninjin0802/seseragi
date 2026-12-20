@@ -453,11 +453,13 @@ function sift() {
 /** いいねとフォローは先頭の絵で、返信とメンションは投稿そのものの形で見分ける */
 const kindOf = row => one('reply', row) ? 'reply' : { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' }[row.querySelector('svg[data-icon]')?.dataset.icon] ?? 'other';
 const tidyName = text => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 50);
-const nameIn = row => tidyName([...row.querySelectorAll('a[href]')].find(e => e.textContent.trim())?.textContent);
-/** DM の一覧の上から count 件のうち、届いて 1 時間たっていない会話の相手。上に固定した古い会話を、今届いたものと間違えない */
+/** 相手のプロフィールへのリンクだけを見る。投稿の文が名前に化けないように。名前が絵文字だけなら、隣の @ の名前になる */
+const nameIn = row => tidyName([...row.querySelectorAll('a[href]')].find(e => /^\/\w+$/.test(e.pathname) && e.textContent.trim())?.textContent);
+/** DM の一覧の上から count 件のうち、今（2 分以内に）届いた会話の相手。上に固定した会話を間違えて出さない。文は見ない */
 function callers(count) {
-  const isNow = e => !e.children.length && /^(\d+\s?(秒|分|s|m)|今|たった今|now)$/.test(e.textContent.trim()), chat = chatRootOf();
-  return chat ? inboxOf(chat).filter(row => [...row.querySelectorAll('*')].some(isNow)).slice(0, count).map(row => tidyName(callerIn(row)?.textContent)).filter(Boolean) : [];
+  const chat = chatRootOf(), time = /^(今|たった今|now|\d+\s?(秒|分|時間|日|週間|か月|年|s|m|h|d|w|mo|y)|\d+月\d+日|\d{4}[\/年].*)$/, isNew = /^(今|たった今|now|\d+\s?(秒|s)|[12]\s?(分|m))$/;
+  const rows = chat ? inboxOf(chat).map(leavesIn) : [], timeOf = leaves => leaves.slice(1).map(e => e.textContent.trim()).find(text => time.test(text)) ?? '';
+  return rows.filter(leaves => isNew.test(timeOf(leaves))).slice(0, count).map(leaves => tidyName(leaves[0].textContent));
 }
 
 // ---- 健康診断（仕様 9.2） ----
@@ -722,11 +724,13 @@ async function settle(mark, stays) {
   if (stays() && isFar()) { approach(); await pause(150); }
 }
 
+/** 流れている動画と音。DM は影の木の中にある */
+const playing = () => [document, chatRootOf()].flatMap(e => e ? [...e.querySelectorAll('video, audio')] : []).filter(e => !e.paused);
 /** 利用者が使っている途中か：重なった画面、10 秒以内の操作、選んだ文字、音の出ている動画 */
-const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || [...document.querySelectorAll('video')].some(v => !v.paused && !v.muted);
+const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || playing().some(e => !e.muted);
 /** ms の間、だれもこの列を触っていない（仕様 6.17） */
 const isResting = ms => !isBusyHere() && !glide && performance.now() - Math.max(driven, touched, stirred) >= ms;
-const isPlaying = () => [...document.querySelectorAll('video')].some(v => !v.paused);
+const isPlaying = () => !!playing().length;
 const isFree = () => canPull() && !isBusyHere() && !glide && following;
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
 function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒ごとに見るので、わずかな遅れで次の回へずれないようにする
@@ -735,7 +739,7 @@ function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒�
   if (!config.autoRefresh || !RENEWING.has(route.page) || document.hidden || isBusyHere()) return false;
   // 下を読んでいる。手を止めて 1 分たつまでは、何も動かさない
   if (glide) return false;
-  const isAway = !following, button = newPosts();
+  const isAway = !following, button = newPosts() === stale ? null : newPosts();
   if (isAway && (config.writing || now - Math.max(driven, touched, stirred) < 60000)) return false;
   // 少しだけずれて止まることもある。同じ所から動かなければ、更新のほうを続ける
   const isLow = isAway || !button && !config.writing && scrollY > 2 && scrollY !== stuck;
@@ -747,7 +751,7 @@ function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒�
   if (!isLow && !button && now - refreshed < wait) return false;
   // 新着の行を押すのも、アプリが写しを重ねてから。X が一覧を差し替える間、まっ白になる
   delete last.refresh;
-  send('refresh');
+  send('refresh', { quick: !!button || isLow });
   refreshed = now;
   return true;
 }
@@ -811,23 +815,33 @@ async function drawn(stays) {
 }
 
 /** 一覧を取り直す（仕様 6.4）。もう届いていれば、X の新着の行を押すだけ。なければ画面を切り替える。X は、しばらくして別の画面から戻ると、新しい投稿を取りに行く */
-async function renew() {
+/** 押しても消えなかった新着の行。押し続けると、ずっと写しのままになる */
+let stale = null;
+/** quick なら通信しない：新着の行を押すか、上の近くへ移るだけ */
+async function renew(quick = false) {
   // 新しい版の設定は一覧の上に重なるだけなので、何もない画面を通る。どちらも通信は起きない
   const here = location.pathname + location.search, away = isNew() ? '/i/blank' : '/settings/about', mark = anchor();
   if (turning) return true; // もう取り直している。失敗と答えると、アプリが丸ごと読み直す
   if (!one('column')) return false;
-  const from = location.pathname, stays = () => location.pathname === from, button = newPosts();
+  const from = location.pathname, stays = () => location.pathname === from, start = performance.now(), hasMoved = () => quick && Math.max(wheeled, touched, driven) > start;
+  const button = newPosts() === stale ? null : newPosts();
   turning = true;
   glide = null;
   try {
-    if (button) {
-      button.click();
-      await until(() => !stays() || newPosts() !== button);
+    if (button || quick) {
+      if (button) {
+        button.click();
+        await until(() => !stays() || newPosts() !== button);
+        stale = newPosts() === button ? button : null;
+      }
       if (!stays()) return true;
-      await settle(mark, stays); // X がいちばん上へ飛ばしても、見えていた投稿に戻してから流す
-      following = true;
-      await drawn(stays);
-      soon(350);
+      // X がいちばん上へ飛ばしても、見えていた投稿に戻してから流す
+      await settle(mark, () => stays() && !hasMoved());
+      await drawn(() => stays() && !hasMoved());
+      if (!stays()) return true;
+      // その間に利用者が送り始めたら、引き戻さない
+      following = !hasMoved() || scrollY <= 20;
+      if (following) soon(350);
       return true;
     }
     visit(away, true);
