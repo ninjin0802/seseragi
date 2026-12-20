@@ -187,7 +187,7 @@ flowchart LR
 
 作った人：[ninjin](https://github.com/ninjin0802)
 
-名前、アイコン、絵はオリジナルです。「X」は X Corp. の商標です。
+名前とアプリのアイコンはオリジナルです。画面の中の記号は [Lucide](https://lucide.dev)（[ISC ライセンス、一部 MIT](Icons/LICENSE)）を使っています。「X」は X Corp. の商標です。
 
 ## ライセンス
 

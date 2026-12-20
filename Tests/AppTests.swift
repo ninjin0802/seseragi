@@ -305,6 +305,17 @@ struct AppTests {
         }
     }
 
+    /// 仕様 6.18：使う絵がすべてあり、使わない絵を配らない
+    @Test func everyIconIsBundled() throws {
+        let used = Set(Glyph.names.values.map { $0.replacing("*", with: "") } + SidebarItem.all.map(\.icon) + ["square-pen", "triangle-alert"])
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Icons")
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(Set(files.filter { $0.hasSuffix(".svg") }.map { $0.replacing(".svg", with: "") }) == used)
+        #expect(files.contains("LICENSE"))
+        for name in used { #expect(NSImage(data: Data(Glyph.svg(name).utf8))?.isValid == true, "\(name)") }
+        #expect(Glyph.svg("heart*").contains(#"fill="currentColor""#) && !Glyph.svg("heart").contains(#"fill="currentColor""#))
+    }
+
     @Test func samplesAreMadeUp() throws {
         let dir = URL(filePath: #filePath).deletingLastPathComponent()
         for file in ["SamplePage.swift", "NewSample.swift"] {

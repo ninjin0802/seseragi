@@ -238,7 +238,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private func receive(_ message: PageMessage) -> Any? {
         switch message {
         case .hello:
-            return ["config": config, "css": webFile("style", "css"), "chat": webFile("chat", "css")]
+            return ["config": config, "css": webFile("style", "css") + Glyph.css, "chat": webFile("chat", "css") + Glyph.css]
         case .route(let kind, let id):
             let wasOut = page == .login
             page = kind

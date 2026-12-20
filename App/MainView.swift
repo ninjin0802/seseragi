@@ -2,16 +2,17 @@
 import SwiftUI
 
 struct SidebarItem {
+    /// icon は Lucide の名前（仕様 6.18）
     let title: String, icon: String, target: Browser.Target, pages: Set<PageKind>
 
     static let all = [
         SidebarItem(title: "ホーム", icon: "house", target: .home, pages: [.home]),
         SidebarItem(title: "通知", icon: "bell", target: .notifications, pages: [.notifications]),
-        SidebarItem(title: "リスト", icon: "list.bullet", target: .lists, pages: [.lists, .list]),
-        SidebarItem(title: "検索", icon: "magnifyingglass", target: .search, pages: [.explore, .search]),
-        SidebarItem(title: "トレンド", icon: "chart.line.uptrend.xyaxis", target: .trends, pages: [.explore, .search]),
-        SidebarItem(title: "プロフィール", icon: "person", target: .profile, pages: [.profile]),
-        SidebarItem(title: "DM", icon: "envelope", target: .chat, pages: [.chat]),
+        SidebarItem(title: "リスト", icon: "list", target: .lists, pages: [.lists, .list]),
+        SidebarItem(title: "検索", icon: "search", target: .search, pages: [.explore, .search]),
+        SidebarItem(title: "トレンド", icon: "trending-up", target: .trends, pages: [.explore, .search]),
+        SidebarItem(title: "プロフィール", icon: "user", target: .profile, pages: [.profile]),
+        SidebarItem(title: "DM", icon: "mail", target: .chat, pages: [.chat]),
         SidebarItem(title: "ブックマーク", icon: "bookmark", target: .bookmarks, pages: [.people]),
     ]
 
@@ -184,7 +185,7 @@ private struct Sidebar: View {
     var body: some View {
         VStack(spacing: 10) {
             dock
-            Button { browser.compose() } label: { Image(systemName: "square.and.pencil").font(.system(size: 17)).foregroundStyle(.secondary).frame(width: 47, height: 47).contentShape(.circle) }
+            Button { browser.compose() } label: { Glyph.image("square-pen", size: 19).foregroundStyle(.secondary).frame(width: 47, height: 47).contentShape(.circle) }
                 .buttonStyle(.plain)
                 .glassEffect(in: .circle)
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
@@ -211,7 +212,7 @@ private struct Sidebar: View {
                     .transition(.opacity)
             }
             if let broken {
-                Button { showsHealth = true } label: { icon("exclamationmark.triangle.fill", on: false).foregroundStyle(.orange) }
+                Button { showsHealth = true } label: { icon("triangle-alert", on: false).foregroundStyle(.orange) }
                     .accessibilityLabel("止まっている機能があります")
                     .popover(isPresented: $showsHealth, arrowEdge: .trailing) { HealthView(browser: broken).padding().frame(width: 280) }
             }
@@ -267,7 +268,7 @@ private struct Sidebar: View {
 
     private func icon(_ name: String, on: Bool, caption: String? = nil) -> some View {
         VStack(spacing: 3) {
-            Image(systemName: name).symbolVariant(on ? .fill : .none).font(.system(size: 17)).frame(height: 20)
+            Glyph.image(name, size: 19).frame(height: 20)
             // 文字がなくても場所は空けておく。切り替えでアイコンが動かないように
             Text(caption ?? " ").font(.system(size: 8, weight: .semibold)).lineLimit(1)
         }
