@@ -348,14 +348,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard restUntil < .now else { return }
         // 省電力モードでは 2 分に 1 回まで
         if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
-        Task { await renew(reloads: await isStale()) }
-    }
-
-    /// 長く開いたページは、X が読んだ投稿をためる分だけメモリが増え、片づけ（6.17）では減らない。30 分たったら、だれも触っていない間に読み直す（仕様 6.4）
-    private func isStale() async -> Bool {
-        // 通知の列は、読み直すと、どれが新しい行か分からなくなる。増え方も小さい
-        guard loaded.timeIntervalSinceNow < -30 * 60, isAtStart, page != .notifications, composer == nil, !isViewing else { return false }
-        return await call("return window.komado?.isResting(60000)") as? Bool == true
+        Task { await renew() }
     }
 
     /// WebKit がため込んだ分を手放させる時か（仕様 6.17）
@@ -403,7 +396,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
     /// 読み直さずに取り直せたら true
     @discardableResult
-    private func renew(reloads: Bool = false, quick: Bool = false) async -> Bool {
+    private func renew(quick: Bool = false) async -> Bool {
         guard let stamp = await putCover() else { return false }
         let here = webView.url
         renewing = page == .lists ? nil : here
@@ -412,8 +405,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard renewal.stamp == stamp else { return false }
         // その間に利用者が別の画面へ移った。移った先には触らない
         guard webView.url == here else { advance(.stopped, stamp); return false }
-        // 失敗と同じ道で、写しを重ねたまま丸ごと読み直す
-        let isDone = reloads ? false : await call("return window.komado?.renew(quick)", ["quick": quick]) as? Bool == true
+        let isDone = await call("return window.komado?.renew(quick)", ["quick": quick]) as? Bool == true
         return advance(isDone ? .done : .failed, stamp) && isDone
     }
 
