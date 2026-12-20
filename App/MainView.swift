@@ -147,6 +147,7 @@ private struct Sidebar: View {
     /// マウスが乗っている項目
     @State private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 10) {
@@ -224,7 +225,7 @@ private struct Sidebar: View {
         if deck.isSingle, item.target == .home, on, browser.isReady {
             Menu { HomeChoices(browser: browser) } label: { icon(item.icon, on: true, caption: browser.tabTitle) }
         } else if deck.isSingle, item.target == .lists, browser.isReady, !lists.isEmpty || browser.page == .list {
-            Menu { ListChoices(browser: browser) } label: { icon(item.icon, on: on, caption: browser.page == .list ? browser.listTitle : nil) }
+            Menu { ListChoices(browser: browser, openSettings: openSettings) } label: { icon(item.icon, on: on, caption: browser.page == .list ? browser.listTitle : nil) }
         } else {
             Button { deck.go(item.target) } label: { icon(item.icon, on: on) }
         }
@@ -272,8 +273,7 @@ struct HomeChoices: View {
 }
 
 struct ListChoices: View {
-    let browser: Browser
-    @Environment(\.openSettings) private var openSettings
+    let browser: Browser, openSettings: OpenSettingsAction
 
     var body: some View {
         let lists = browser.settings.lists

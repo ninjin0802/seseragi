@@ -127,6 +127,30 @@ struct AppTests {
         #expect(Column.fit([300, 600], in: 1800) == [600, 1200] && Column.fit([300, 600], in: 500) == [300, 600])
     }
 
+    /// どこまで引いても、行き先は範囲の中で、列は重ならず、放した見た目と入れ替えた後の並びが一致する
+    @Test func liftedColumnLandsWhereTheGapIs() {
+        let id = ObjectIdentifier(Settings.self), widths = [300.0, 400, 500, 350]
+        #expect(Lift(id: id, from: 2, widths: widths, pull: -200).to == 2 && Lift(id: id, from: 2, widths: widths, pull: -201).to == 1)
+        #expect(Lift(id: id, from: 1, widths: widths, pull: 200, scrolled: 51).to == 2 && Lift(id: id, from: 3, widths: widths, pull: -9999).to == 1)
+        for from in 1..<4 {
+            var before = 1
+            for pull in stride(from: -2000.0, through: 2000, by: 7) {
+                var lift = Lift(id: id, from: from, widths: widths, pull: pull)
+                #expect((1..<4).contains(lift.to) && lift.to >= before)
+                before = lift.to
+                lift.isHeld = false
+                var order = Array(widths.indices)
+                order.insert(order.remove(at: from), at: lift.to)
+                var x = 0.0
+                for i in order {
+                    #expect(abs(widths[..<i].reduce(0, +) + lift.offset(i) - x) < 0.001)
+                    if i == from { #expect(abs(lift.slot - x) < 0.001) }
+                    x += widths[i]
+                }
+            }
+        }
+    }
+
     @Test func columnsCanBeRearrangedAndComeBack() async throws {
         let store = UserDefaults(suiteName: UUID().uuidString)!
         let mutes = MuteStore(url: try folder().appending(path: "mutes.json")), settings = Settings(store: store)
@@ -140,11 +164,8 @@ struct AppTests {
         deck.move(deck.columns[1], by: -1); deck.move(deck.columns[0], by: 1); deck.remove(deck.columns[0])
         try await Task.sleep(for: .milliseconds(50))
         #expect(deck.columns.map(\.column.kind) == [.home, .list, .notifications])
-        // 見出しを引く。右端から左へ、左から右端へ、端を越えても落ちない
-        let last = deck.columns[2], widths = [300.0, 400, 500]
-        #expect(deck.drag(last, by: -150, widths) == 0 && deck.drag(last, by: -250, widths) == -400 && deck.columns[1] === last)
-        #expect(deck.drag(last, by: -9999, widths) == 0 && deck.drag(last, by: 300, widths) == 500 && deck.columns[2] === last)
-        #expect(deck.drag(last, by: 9999, widths) == 0 && deck.drag(last, by: -9999, []) == 0 && deck.drag(deck.columns[0], by: 9999, widths) == 0)
+        deck.move(deck.columns[2], by: -9999); deck.move(deck.columns[1], by: 9999)
+        #expect(deck.columns.map(\.column.kind) == [.home, .list, .notifications])
         // 窓を埋めているときは隣と分け合い、下限で止まる
         deck.resize(0, from: [360, 360, 360], by: 100, shared: true)
         #expect(deck.columns.map(\.column.width) == [400, 320, 360])
