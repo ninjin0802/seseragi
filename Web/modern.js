@@ -96,6 +96,39 @@ function applyNewProfile() {
   mark(one('followCount', info)?.parentElement, 'stats2');
 }
 
+/** 名前かアイコンに置くと出る、人物の札。中身はあとから届くので、揃うまで触らない */
+function dressNewCard(card) {
+  const face = card.querySelector('a:has(img)')?.parentElement, row = face?.parentElement, top = row?.parentElement, body = top?.parentElement, counts = one('followCount', card)?.parentElement;
+  if (!counts || !card.contains(body) || !body.contains(counts) || top.contains(counts)) return;
+  mark(card, 'vcard2');
+  mark(body, 'vbody');
+  mark(body.previousElementSibling, 'vcover');
+  mark(top, 'vtop');
+  mark(row, 'vrow');
+  mark(face, 'vface');
+  mark(row.nextElementSibling, 'vnames');
+  mark(counts, 'stats2');
+  if (!top.nextElementSibling?.contains(counts)) mark(top.nextElementSibling, 'vabout');
+  row.querySelectorAll('button').forEach(e => { mark(e, 'deed'); e.toggleAttribute('data-app-solid', FOLLOW.test(e.textContent.trim())); });
+  // 下の「プロフィールの概要」（Grok）。投稿の要約のボタンと同じく出さない
+  [...body.children].forEach(e => e !== top && !e.hasAttribute('data-app-vabout') && !e.contains(counts) && (e.matches('button') || e.querySelector('button:has(svg)')) && e.toggleAttribute('data-app-gone', true));
+}
+
+/** 写真と動画の拡大。写真の面と、下のボタンの列と、上の角のボタンを見分ける */
+function dressViewer() {
+  const bar = VIEWING.test(location.pathname) && document.querySelector('[role="dialog"] [data-engagement-action="reply"]')?.closest('[role="group"]'), box = bar && around('dialog', bar);
+  if (!box) return;
+  let foot = bar;
+  while (foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
+  const parts = [...foot.parentElement.children], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
+  if (!stage) return; // 写真がまだ届いていない
+  mark(box, 'viewer');
+  mark(bar, 'deck');
+  mark(foot, 'dockbar');
+  mark(stage, 'stage');
+  parts.forEach(e => e !== foot && e !== stage && e.querySelector('button') && mark(e, 'knob'));
+}
+
 /** 広告かどうかは、行の名前に書いてある */
 const isNewAd = row => row.dataset.key.startsWith('promoted') || !!row.querySelector('svg[data-icon^="icon-promoted"]');
 
@@ -150,6 +183,8 @@ function applyNewChrome() {
   }
   all('pill').forEach(e => mark(e, 'pill'));
   if (page === 'profile') applyNewProfile();
+  all('personCard').forEach(dressNewCard);
+  dressViewer();
   if (hat?.querySelector(CONTENT)) { gone(hat, false); hat = null; }
   const field = one('searchField'), bars = [...document.querySelectorAll('main [data-top-chrome]')];
   bars.forEach(e => mark(e, 'bar'));

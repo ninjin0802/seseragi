@@ -113,7 +113,11 @@ final class Deck {
         columns = all
         all.forEach { $0.deck = self }
         settings.changed = { [weak self] in self?.columns.forEach { $0.applySettings() } }
-        settings.painted = { [weak self] in self?.columns.forEach { $0.paint() } }
+        settings.painted = { [weak self] in
+            guard let self else { return }
+            columns.forEach { $0.paint() }
+            desk?.paint(paper)
+        }
         mutes.changed = { [weak self] in self?.columns.forEach { $0.pushConfig() } }
     }
 
@@ -223,10 +227,13 @@ final class Deck {
             }
             guard !closed, columns.contains(where: { $0 === browser }) else { return }
             let desk = self.desk ?? makeDesk()
-            desk.open(replyTo: id, zoom: settings.pageZoom)
+            desk.open(replyTo: id, zoom: settings.pageZoom, card: paper)
             browser.composer = desk
         }
     }
+
+    /// 書き込み欄の紙の色。明るいとき、暗いときの順。色を付けないなら空
+    private var paper: [String] { [false, true].compactMap { settings.backdrop.card(settings.backdropDepth, dark: $0)?.css } }
 
     private func makeDesk() -> Composer {
         let new = Composer(store: settings.account.dataStore) { [weak self] in self?.putAway() }
@@ -462,7 +469,7 @@ private struct ColumnHeader: View {
         HStack(spacing: 4) { Text(name); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary) }.contentShape(.rect)
     }
 
-    private static let people = ["following": "フォロー中", "followers": "フォロワー", "verified_followers": "認証済みのフォロワー", "followers_you_follow": "知り合いのフォロワー", "retweets": "リポスト", "quotes": "引用", "likes": "いいね", "bookmarks": "ブックマーク", "history": "ブックマーク"]
+    private static let people = ["following": "フォロー中", "followers": "フォロワー", "verified_followers": "認証済みのフォロワー", "followers_you_follow": "知り合いのフォロワー", "retweets": "リポスト", "quotes": "引用", "likes": "いいね", "bookmarks": "ブックマーク", "history": "ブックマーク", "members": "メンバー", "communities": "コミュニティ", "topics": "話題", "events": "イベント"]
 
     private var name: String {
         switch browser.page {
@@ -475,7 +482,7 @@ private struct ColumnHeader: View {
         case .profile: browser.path.split(separator: "/").first.map { "@" + $0 } ?? "プロフィール"
         case .post: "ポスト"
         case .chat: browser.path == "/i/chat" ? "DM" : "会話"
-        case .people: Self.people[browser.path.split(separator: "/").last.map(String.init) ?? ""] ?? "アカウント"
+        case .people: browser.path.split(separator: "/").reversed().lazy.compactMap { Self.people[String($0)] }.first ?? "アカウント"
         case .editor: "プロフィールを編集"
         case .login: "ログイン"
         case .raw: "X"

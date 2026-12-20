@@ -34,6 +34,9 @@ enum Backdrop: String, CaseIterable {
     func tint(_ depth: Double, dark: Bool) -> RGB? {
         hue.map { RGB(lightness: dark ? 0.235 : 1 - 0.06 * depth, chroma: (dark ? 0.045 : 0.055) * depth, hue: $0) }
     }
+
+    /// 地の上に重なる紙（書き込み欄）の色。地より少し明るい。style.css の --app-card と同じ割合
+    func card(_ depth: Double, dark: Bool) -> RGB? { tint(depth, dark: dark)?.under(.white, dark ? 0.08 : 0.55) }
 }
 
 struct RGB: Equatable {

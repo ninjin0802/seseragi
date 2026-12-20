@@ -27,8 +27,17 @@ function dressNew() {
   mark([...send?.parentElement.children ?? []].find(e => one('composeCount', e)), 'count');
   mark(one('composeUpsell', form)?.closest('[role]'), 'upsell');
   mark(tools, 'tools');
-  all('composeTool', form).forEach(e => mark(e, 'tool'));
-  all('composeSpare', form).forEach(e => mark(e, 'spare'));
+  // よく使う 3 つだけを並べ、残りは X の「もっと見る」に任せる。X は、どこで切っても使えるよう、1 つごとに「もっと見る」を用意している
+  const items = all('composeTool', form), spares = all('composeSpare', form), more = items.length > 4 && spares[3]?.querySelector('button') ? spares[3] : null;
+  for (const e of [...items, ...spares]) {
+    const shown = e === more || items.includes(e) && (!more || items.indexOf(e) < 3);
+    e.toggleAttribute('data-app-tool', shown);
+    e.toggleAttribute('data-app-spare', !shown);
+  }
+  tools?.style.setProperty('--app-tools', more ? 4 : items.length);
+  const menu = one('menu');
+  mark(menu, 'menu');
+  all('menuItem').forEach(e => mark(e, 'choice'));
   mark(tools?.parentElement, 'kit');
   mark(tools?.parentElement.parentElement, 'foot');
   let line = draft;
@@ -36,9 +45,16 @@ function dressNew() {
   mark(line.parentElement, 'line');
   mark([...line.parentElement.children].find(e => e !== line), 'face');
   // メニューや絵文字の一覧は、開いている間だけ場所を空ける
-  const over = one('menu') || one('floating') || (all('dialog').length > 1 && !asks());
+  const over = one('floating') || (all('dialog').length > 1 && !asks());
   const height = form.getBoundingClientRect().height + 22;
-  return over ? Math.max(560, height) : height;
+  return over ? Math.max(560, height) : menu ? Math.max(height, Math.min(560, height + menu.scrollHeight + 16)) : height;
+}
+/** 背景の色に合わせた、紙の色（仕様 6.14） */
+const tint = new CSSStyleSheet();
+function paint([light, night]) {
+  tint.replaceSync(light ? `[data-app-fresh] { --app-light: ${light}; --app-night: ${night} }` : '');
+  if (!document.adoptedStyleSheets.includes(tint)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tint];
+  return true;
 }
 /** 組み直して、中身がちょうど収まる高さを返す。X の別の画面（下書き、予約など）は素のまま見せる */
 function dress() {
@@ -112,4 +128,4 @@ function focus() {
   return !!draft;
 }
 document.addEventListener('selectionchange', () => { if (one('draft')?.contains(getSelection().anchorNode)) focus(); });
-window.komado = { dress, hasDraft, focus, go, asks, answer, stay, canWrite: () => !!one('draft') && one('draft') !== left };
+window.komado = { dress, paint, hasDraft, focus, go, asks, answer, stay, canWrite: () => !!one('draft') && one('draft') !== left };

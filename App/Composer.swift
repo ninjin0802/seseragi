@@ -12,7 +12,7 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// 書ける状態になったか。それまでは X の起動画面や前の中身を見せない
     private(set) var isReady = false
     /// 書いた分だけ伸びる高さ
-    private(set) var height: CGFloat = 222
+    private(set) var height = low
     /// 書きかけで閉じようとして、X が「保存しますか？」と聞いている
     private(set) var asks = false
     @ObservationIgnored private let world = WKContentWorld.world(name: "komado")
@@ -23,12 +23,14 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     static var script: String { pageScript("compose") }
     private static let blank = "/compose/post"
+    /// 何も書いていないときの高さ
+    private static let low: CGFloat = 122
 
     init(store: WKWebsiteDataStore, done: @escaping @MainActor @Sendable () -> Void) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = store
         config.userContentController.addUserScript(WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
-        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 330, height: 222), configuration: config)
+        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 330, height: Self.low), configuration: config)
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -50,17 +52,18 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func open(replyTo id: String?, zoom: Double) {
+    func open(replyTo id: String?, zoom: Double, card: [String]) {
         work?.cancel()
         sleeps(false)
         isReady = false
         asks = false
-        height = id == nil ? 222 : 250
+        height = id == nil ? Self.low : 210
         webView.pageZoom = zoom
         let asked = Date.now
         work = Task { [weak self] in
             await self?.move(to: id.map { "/intent/tweet?in_reply_to=" + $0 } ?? Self.blank)
             if Task.isCancelled { return }
+            _ = await self?.ask("paint", argument: card)
             _ = await self?.ask("dress", 0.0)
             self?.isReady = true
             log.notice("ready in \(Int(-asked.timeIntervalSinceNow * 1000)) ms")
@@ -80,6 +83,9 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
             }
         }
     }
+
+    /// 開いたまま背景を変えたとき
+    func paint(_ card: [String]) { Task { _ = await ask("paint", argument: card) } }
 
     /// 次に備える。送信の途中かもしれないので、すぐには止めない
     func rest() {
@@ -135,7 +141,7 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// 空かどうかだけを聞く。文は受け取らない
     func hasDraft() async -> Bool { await ask("hasDraft") }
 
-    private func ask<Answer>(_ question: String, _ fallback: Answer = false, argument: String = "") async -> Answer {
+    private func ask<Answer>(_ question: String, _ fallback: Answer = false, argument: Any = "") async -> Answer {
         (try? await webView.callAsyncJavaScript("return window.komado?.\(question)(argument)", arguments: ["argument": argument], in: nil, contentWorld: world)) as? Answer ?? fallback
     }
 

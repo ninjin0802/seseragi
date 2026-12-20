@@ -207,11 +207,10 @@ const homeTabs = () => {
 
 // 利用者名ではない、1つ目のパス
 const NOT_NAMES = new Set(['home', 'explore', 'search', 'hashtag', 'notifications', 'settings', 'messages', 'i', 'login', 'logout', 'signup',
-  'account', 'compose', 'jobs', 'tos', 'privacy', 'about', 'download', 'share', 'intent', 'who_to_follow', 'follower_requests', 'bookmarks', 'lists', 'communities', 'premium']);
-const PEOPLE_TABS = new Set(['following', 'followers', 'verified_followers', 'followers_you_follow']), ACTIVITY_TABS = new Set(['retweets', 'quotes', 'likes']);
-const PROFILE_TABS = new Set(['with_replies', 'highlights', 'articles', 'media', 'likes', 'reposts', 'affiliates', 'superfollows']);
+  'account', 'compose', 'jobs', 'tos', 'privacy', 'about', 'download', 'share', 'intent', 'who_to_follow', 'follower_requests', 'bookmarks', 'lists', 'communities', 'premium', 'oauth', 'en', 'ja']);
+const PEOPLE_TABS = new Set(['following', 'followers', 'verified_followers', 'followers_you_follow']), ACTIVITY_TABS = new Set(['retweets', 'quotes', 'likes']), LIST_TABS = new Set(['members', 'followers']);
 
-/** 画面の種類（仕様 6.2）。login と raw では何もしない */
+/** 画面の種類（仕様 6.2）。login では何もせず、raw では色と書体だけをそろえる */
 function routeOf(path) {
   const p = path.split('/').filter(Boolean), [a, b, c] = p;
   if (!a || ['login', 'logout', 'signup', 'account'].includes(a) || (a === 'i' && b === 'flow')) return { page: 'login' };
@@ -222,16 +221,21 @@ function routeOf(path) {
   if (a === 'explore') return { page: 'explore' };
   if (a === 'i' && b === 'chat') return { page: 'chat' };
   if (path === '/settings/profile') return { page: 'editor' };
-  if (a === 'i' && (b === 'bookmarks' || b === 'history')) return { page: 'people' };
+  // 投稿や人の並ぶ画面
+  if (a === 'communities' || a === 'i' && ['bookmarks', 'history', 'communities', 'topics', 'events'].includes(b)) return { page: 'people' };
+  if (a === 'i' && b === 'lists' && /^\d{1,20}$/.test(c) && LIST_TABS.has(p[3]) && p.length === 4) return { page: 'people' };
   if (NOT_NAMES.has(a) || !/^\w{1,15}$/.test(a)) return { page: 'raw' };
   if (b === 'status' && /^\d{1,20}$/.test(c) && p.length === 3) return { page: 'post', id: c };
   if ((PEOPLE_TABS.has(b) && p.length === 2) || (b === 'status' && /^\d{1,20}$/.test(c) && ACTIVITY_TABS.has(p[3]) && p.length === 4)) return { page: 'people' };
   if (b === 'lists' && p.length === 2) return { page: 'lists' };
-  if (!b || (PROFILE_TABS.has(b) && p.length === 2)) return { page: 'profile' };
+  // X はタブを増やすことがある（「すべて」の /all など）。知らない名前でも、プロフィールの中なら同じに扱う
+  if (!b || (/^[a-z][a-z_-]*$/.test(b) && p.length === 2)) return { page: 'profile' };
   return { page: 'raw' };
 }
 /** DM の画面の根。X は影の木の中に組む */
 const chatRootOf = () => [...document.querySelectorAll('main *')].find(e => e.shadowRoot?.querySelector('[data-xchat-root]'))?.shadowRoot;
 const chatRowsOf = chat => chat.querySelectorAll('[data-dm-message-row]');
+/** 写真と動画の拡大の住所。投稿の番号が入っている */
+const VIEWING = /\/status\/(\d{1,20})\/(?:photo|video)\/\d+\/?$/;
 // 元の一覧の上に重なって出る画面（写真の拡大、投稿欄）
 const isOverlay = path => /^\/compose\//.test(path) || /\/(photo|video)\/\d+\/?$/.test(path) || !!one('dialog');

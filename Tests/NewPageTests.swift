@@ -1,4 +1,5 @@
 // 新しい版の X に差し込むスクリプトのテスト（仕様 8.4・14.1）。1 つのテストで 1 つの動きだけを見る
+import AppKit
 import Foundation
 import Testing
 @testable import Komado
@@ -58,6 +59,58 @@ struct NewPageTests {
         let b = try await ready("/home", rows, ["wall": true])
         #expect(try await b.js(ask) as? String == "rgba(0, 0, 0, 0)")
         #expect(try await b.js("return getComputedStyle(document.documentElement).backgroundColor") as? String == "rgba(0, 0, 0, 0)")
+    }
+
+    /// X が足した知らないタブも、公式の見た目のままにしない
+    @Test(arguments: [("/sample_user_1/all", "profile"), ("/sample_user_1/brand-new_tab", "profile"), ("/i/communities/1000000000000000001", "people"), ("/i/lists/1000000000000000001/members", "people")])
+    func unknownTabsAreOursToo(_ path: String, _ page: String) async throws {
+        let b = try await ready(path, New.page([New.tweet(0)]))
+        #expect(try await b.count("[data-app-on=\(page)]") == 1)
+        #expect(try await b.count("[data-app-post]") == 1)
+    }
+
+    /// 利用者名ではない場所や、知らないリストの画面は、一覧として扱わない
+    @Test(arguments: ["/en/privacy", "/oauth/authorize", "/i/lists/1000000000000000001/edit"])
+    func placesThatAreNotProfilesStayRaw(_ path: String) async throws {
+        #expect(try await ready(path, New.page([New.tweet(0)])).count("[data-app-on]") == 0)
+    }
+
+    /// リストの上に重なるメンバーの札では、後ろのリストの種類を変えない
+    @Test func panelsOverAListKeepTheList() async throws {
+        let b = try await ready("/i/lists/1000000000000000001", New.page([New.tweet(0)]))
+        try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=dialog id=over></div>'); history.pushState(null, '', '/i/lists/1000000000000000001/members'); document.querySelector('main').append('')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-on=list]") == 1)
+        try await b.js("document.querySelector('#over').remove()")
+        try await b.settle()
+        #expect(try await b.count("[data-app-on=people]") == 1)
+    }
+
+    /// 記事や設定は並びに触らず、色と書体だけをそろえる。ログインの画面には何もしない
+    @Test func otherPagesTakeOnlyTheColors() async throws {
+        let ask = "const s = getComputedStyle(document.documentElement); return [getComputedStyle(document.body).backgroundColor, s.getPropertyValue('--x-bg-primary').trim() && 'set', s.getPropertyValue('--x-font-brand').trim()]"
+        let paper: [String: Any] = ["paper": ["rgb(230 240 250)", "rgb(20 30 40)"]]
+        let b = try await ready("/settings/account", New.page([New.tweet(0)], theme: "light"), paper)
+        #expect(try await b.js(ask) as? [String] == ["rgb(230, 240, 250)", "set", "system-ui"])
+        #expect(try await b.count("[data-app-on], [data-app-post], [data-app-hide]") == 0)
+        _ = try await b.js("document.documentElement.dataset.theme = 'dark'")
+        for _ in 0..<60 where try await b.count("[data-app-dark]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect((try await b.js(ask) as? [String])?.first == "rgb(20, 30, 40)")
+        _ = try await b.js("history.pushState(null, '', '/login'); document.body.append('')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-bare], [data-app-dark]") == 0)
+    }
+
+    /// 下へ送っても、地の色が途中で切れない。計算上の色ではなく、描かれた画素を見る
+    @Test(arguments: ["light", "dark"]) func backdropReachesTheWholePage(_ theme: String) async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], before: "<div style='height:3000px'></div>", theme: theme), ["paper": ["rgb(255 0 0)", "rgb(255 0 0)"]])
+        try await b.js("scrollTo(0, 1200)")
+        let image = try await b.web.takeSnapshot(configuration: nil)
+        let pixels = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init))
+        for y in stride(from: 0.3, through: 0.95, by: 0.05) {
+            let color = try #require(pixels.colorAt(x: pixels.pixelsWide / 2, y: Int(Double(pixels.pixelsHigh) * y))?.usingColorSpace(.sRGB))
+            #expect(color.redComponent > 0.9 && color.greenComponent < 0.3, "\(theme) \(y) \(color)")
+        }
     }
 
     @Test func homeTellsTheAppWhatItShows() async throws {
@@ -516,6 +569,55 @@ struct NewPageTests {
         #expect(peeks(b) == [])
     }
 
+    /// 人物の札。X の部品は残し、並びと見た目だけを変える
+    @Test func thePersonCardIsOurs() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        for (html, cover) in [(New.card(), ["banner"]), (New.card(banner: false, follow: "フォロー"), [])] {
+            try await b.js("document.querySelector('[data-base-ui-portal]')?.remove(); document.body.insertAdjacentHTML('beforeend', html)", ["html": html])
+            for _ in 0..<60 where try await b.count("[data-app-vcard2]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+            for (name, ids) in [("vcard2", ["card"]), ("vcover", cover), ("vbody", ["cardbody"]), ("vtop", ["cardtop"]), ("vface", ["cardface"]), ("vnames", ["cardnames"]), ("vabout", ["cardabout"]), ("deed", ["dm", "follow"])] {
+                #expect(try await b.marked(name) == ids, "\(name)")
+            }
+            #expect(try await b.js("return ['dm', 'follow', 'mutual', 'cardcounts', 'cardabout', 'brief'].map(id => document.getElementById(id).offsetHeight > 0)") as? [Bool] == [true, true, true, true, true, false])
+            #expect(try await b.js("return getComputedStyle(document.querySelector('#cardface')).backgroundColor") as? String != "rgba(0, 0, 0, 0)")
+            // 名前はアイコンの横。ボタンは名前に重ならない
+            #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(); return at('cardnames').left >= at('cardface').right && at('follow').bottom <= at('cardnames').top + 5 && at('follow').right <= at('card').right") as? Bool == true)
+        }
+        #expect(try await b.js("return document.querySelector('#follow').hasAttribute('data-app-solid')") as? Bool == true)
+    }
+
+    /// 写真の拡大。黒い幕をなくし、写真はボタンにかぶらず、返信はこちらの書き込み欄で開く
+    @Test func thePhotoViewerIsOurs() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light"))
+        try await b.js("history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#shot').src = URL.createObjectURL(new Blob(['<svg xmlns=\"http:' + '//www.w3.org/2000/svg\" width=\"900\" height=\"1600\"><rect width=\"900\" height=\"1600\" fill=\"teal\"/></svg>'], { type: 'image/svg+xml' }))", ["html": New.viewer])
+        for _ in 0..<60 where try await b.count("[data-app-viewer]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        for (name, ids) in [("viewer", ["viewer"]), ("stage", ["stage"]), ("dockbar", ["foot"]), ("deck", ["deck"]), ("knob", ["shut", "dots"])] { #expect(try await b.marked(name) == ids, "\(name)") }
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).backgroundColor") as? String != "rgb(0, 0, 0)")
+        #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(), p = at('shot'); return p.top >= at('x').bottom && p.bottom <= at('deck').top && p.left >= 0 && p.right <= innerWidth") as? Bool == true)
+        // X が帯だけ暗い色で描いても、白い帯に白いアイコンを置かない
+        let ink = { (id: String) in try await b.js("return getComputedStyle(document.querySelector('\(id) svg')).color.match(/[\\d.]+/g).slice(0, 3).join()") as? String }
+        #expect(try await ink("#share") == ink("#x"))
+        // 次の写真へ移って X が帯を作り直しても、公式の見た目に戻らない
+        try await b.js("const foot = document.querySelector('#foot'); foot.replaceWith(Object.assign(foot.cloneNode(true), { id: 'foot2' })); document.querySelectorAll('#foot2, #foot2 *').forEach(e => [...e.attributes].forEach(a => a.name.startsWith('data-app-') && e.removeAttribute(a.name)))")
+        for _ in 0..<60 where try await b.count("[data-app-deck]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.marked("dockbar") == ["foot2"])
+        #expect(try await b.marked("deck") == ["deck"])
+        // いいね済みの色は残す
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
+        try await b.js("document.querySelector('#answer').click()")
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+        #expect(try await b.count("[data-app-on=home]") == 1)
+    }
+
+    /// 中身がまだの札や、ほかの板には触らない
+    @Test func otherPanelsAreLeftAlone() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.body.insertAdjacentHTML('beforeend', '<div data-base-ui-portal><div data-open data-side=bottom><div data-base-ui-focusable><div><div><a href=\"/sample_user_3\"><img></a></div></div></div></div></div>')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-vcard2], [data-app-vbody]") == 0)
+    }
+
     @Test func theProfileCardHidesOnlyWhileThePostsAreShown() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
         try await b.js("document.body.insertAdjacentHTML('beforeend', '<div data-base-ui-portal><div data-open data-side=bottom role=presentation><div id=theirs data-open data-side=bottom data-base-ui-focusable>人物</div></div></div>')")
@@ -577,6 +679,42 @@ struct NewPageTests {
         }
         #expect(try await b.count("[data-app-fresh]") == 1)
         #expect(try await b.count("[data-app-reply]") == 0)
+    }
+
+    /// 道具はよく使う 3 つと、残りを開く X の「もっと見る」だけ。少なければ全部を並べる
+    @Test func onlyTheMainToolsAreShown() async throws {
+        let seen = "return [...document.querySelectorAll('#tools > *')].filter(e => e.offsetWidth).map(e => e.id)"
+        #expect(try await writing(New.compose(tools: 7)).js(seen) as? [String] == ["tool1", "tool2", "tool3", "more3"])
+        #expect(try await writing(New.compose()).js(seen) as? [String] == ["tool1", "tool2"])
+        // X は道具の列を、中身で幅が決まらない箱にしている。つぶれて重ならないこと
+        for tools in [2, 7] {
+            let apart = "const at = [...document.querySelectorAll('#foot button')].map(e => e.getBoundingClientRect()).filter(r => r.width); return at.length > 2 && at.every((r, i) => r.width >= 20 && r.left >= 0 && (!i || r.left >= at[i - 1].right - .5))"
+            #expect(try await writing(New.compose(tools: tools)).js(apart) as? Bool == true, "\(tools)")
+        }
+    }
+
+    @Test func composerTakesTheBackdrop() async throws {
+        let b = try await writing(New.compose()), ask = "return getComputedStyle(document.querySelector('[data-composer]')).backgroundColor"
+        #expect(try await b.js(ask) as? String == "rgb(255, 255, 255)")
+        _ = try await b.js("return window.komado.paint(['rgb(230 240 250)', 'rgb(20 30 40)'])")
+        #expect(try await b.js(ask) as? String == "rgb(230, 240, 250)")
+        _ = try await b.js("return window.komado.paint([])")
+        #expect(try await b.js(ask) as? String == "rgb(255, 255, 255)")
+    }
+
+    /// 「下書き」は書く前だけ。「もっと見る」のメニューには、その分だけ場所を空ける
+    @Test func draftsAndMenusGetOutOfTheWay() async throws {
+        let shows = "return document.querySelector('#drafts').offsetHeight > 0"
+        let b = try await writing(New.compose().replacing("<textarea>", with: "<textarea placeholder=いまどうしてる>"))
+        #expect(try await b.js(shows) as? Bool == true)
+        let low = try #require(try await b.js("return window.komado.dress()") as? Double)
+        let high = try #require(try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=menu style=\"position:fixed\"><div role=menuitem>投票</div></div>'); return window.komado.dress()") as? Double)
+        #expect(high > low + 20 && high < 300)
+        // 長く書いていても、メニューを開いて縮まない
+        let tall = try #require(try await b.js("document.querySelector('form').style.setProperty('min-height', '700px', 'important'); return window.komado.dress()") as? Double)
+        #expect(tall >= 700)
+        _ = try await b.js("document.querySelector('textarea').value = '書きかけ'")
+        #expect(try await b.js(shows) as? Bool == false)
     }
 
     @Test func replyShowsWhoItIsFor() async throws {

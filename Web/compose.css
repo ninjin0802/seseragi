@@ -49,43 +49,56 @@
 [data-app-compose]:has([data-app-tools] > :not(nav)) [data-app-drafts] { display: none !important }
 
 /* ==== 新しい版の X（2026-12-20 から）。印は compose.js の dressNew が付ける ==== */
-[data-app-fresh] { color-scheme: light; overflow: hidden !important; --app-sub: color-mix(in srgb, CanvasText 55%, transparent) }
-[data-app-fresh][data-app-dark] { color-scheme: dark }
-[data-app-fresh] body { overflow: hidden !important; background-color: Canvas !important }
+[data-app-fresh] { color-scheme: light; overflow: hidden !important; --app-sub: color-mix(in srgb, CanvasText 55%, transparent); --app-card: var(--app-light, Canvas) }
+[data-app-fresh][data-app-dark] { color-scheme: dark; --app-card: var(--app-night, Canvas) }
+[data-app-fresh], [data-app-fresh] body { overflow: hidden !important; background-color: var(--app-card) !important }
+/* X は、札の端をこの色へぼかす */
+[data-app-fresh], [data-app-fresh] [data-app-box], [data-app-fresh] [data-app-box] * { --x-bg-modal: var(--app-card) !important; --x-modal-bg: var(--app-card) !important }
 [data-app-fresh] * { scrollbar-width: none }
 [data-app-fresh] [data-app-box], [data-app-fresh] [data-app-box] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; animation: none !important }
-[data-app-fresh] [data-app-box] { position: fixed !important; inset: 0 !important; width: auto !important; max-width: none !important; height: auto !important; transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: Canvas !important }
-[data-app-fresh] [data-app-body] { padding: 12px 12px 10px 14px !important; overflow: hidden auto !important; overscroll-behavior: none }
+[data-app-fresh] [data-app-box] { position: fixed !important; inset: 0 !important; width: auto !important; max-width: none !important; height: auto !important; transform: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--app-card) !important }
+[data-app-fresh] [data-app-body] { background: none !important; padding: 12px 12px 10px !important; overflow: hidden auto !important; overscroll-behavior: none }
 /* 見出しの帯はなくし、「×」と「下書き」だけを置き直す */
 [data-app-fresh] [data-app-head] { position: static !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important }
 [data-app-fresh] [data-app-head] * { position: static }
-[data-app-fresh] :is([data-app-closecompose], [data-app-drafts]) { position: fixed !important; z-index: 5; right: 12px; margin: 0 !important; min-width: 0 !important; min-height: 0 !important }
-[data-app-fresh] [data-app-closecompose] { top: 10px; left: auto !important; width: 24px !important; height: 24px !important; border: 0 !important; border-radius: 12px !important; background: color-mix(in srgb, CanvasText 8%, transparent) !important }
-[data-app-fresh] [data-app-closecompose]:hover { background: color-mix(in srgb, CanvasText 14%, transparent) !important }
+[data-app-fresh] :is([data-app-closecompose], [data-app-drafts]) { position: fixed !important; z-index: 5; top: 12px; right: 10px; margin: 0 !important; min-width: 0 !important; min-height: 0 !important }
+[data-app-fresh] [data-app-closecompose] { left: auto !important; width: 24px !important; height: 24px !important; border: 0 !important; border-radius: 12px !important; background: none !important }
+[data-app-fresh] [data-app-closecompose]:hover { background: color-mix(in srgb, CanvasText 9%, transparent) !important }
 [data-app-fresh] [data-app-closecompose] svg { width: 11px !important; height: 11px !important; color: var(--app-sub) !important }
-[data-app-fresh] [data-app-drafts] { bottom: 48px; height: 22px !important; padding: 0 6px !important; border: 0 !important; background: none !important }
+[data-app-fresh] [data-app-drafts] { right: 38px; height: 24px !important; padding: 0 8px !important; border: 0 !important; border-radius: 12px !important; background: none !important }
+[data-app-fresh] [data-app-drafts]:hover { background: color-mix(in srgb, CanvasText 7%, transparent) !important }
+/* 「下書き」は書く前にだけ使う。書き始めたら、文の場所を空ける */
+[data-app-fresh]:has([data-app-form] textarea:not(:placeholder-shown)) [data-app-drafts] { display: none !important }
 [data-app-fresh] [data-app-drafts] * { font-size: 12px !important; font-weight: 500 !important; color: var(--app-sub) !important }
 [data-app-fresh][data-app-reply] [data-app-drafts] { display: none !important }
 /* 書く所 */
 [data-app-fresh] [data-app-form] { gap: 10px !important }
 [data-app-fresh] [data-app-line] { gap: 10px !important; padding-right: 34px }
 [data-app-fresh] [data-app-face], [data-app-fresh] [data-app-face] img, [data-app-fresh] img[data-app-face] { width: 32px !important; height: 32px !important; flex: none; border-radius: 10px !important; clip-path: none !important }
-[data-app-fresh] [data-app-line] > :not([data-app-face]) { padding: 6px 0 14px !important; min-height: 76px }
-[data-app-fresh] [data-app-line] > :not([data-app-face]) * { font-size: 14px !important; line-height: 1.45 !important }
+[data-app-fresh] [data-app-line] > :not([data-app-face]) { margin-top: -5px !important; padding: 0 !important; min-height: 67px } /* X の入力欄は、この箱の中で 10 px 下がっている。アイコンの中央にそろえる */
+[data-app-fresh] [data-app-line] > :not([data-app-face]) * { font-size: 15px !important; line-height: 22px !important }
 /* 返信先は、短く添えるだけ */
 [data-app-fresh] [data-app-quoted] { zoom: .88; opacity: .75; max-height: 92px; overflow: hidden; padding-right: 34px }
 [data-app-fresh] [data-app-spare] { display: none !important }
 [data-app-fresh] [data-app-quoted] :is(img, div:has(> img)) { border-radius: 10px !important; clip-path: none !important }
-/* 道具は 1 列に全部並べ、右端に送るボタン */
-[data-app-fresh] [data-app-foot] { margin: 0 !important; gap: 8px !important; align-items: center !important; height: 30px !important }
-[data-app-fresh] [data-app-kit] { flex: 1 1 0 !important; min-width: 0 !important; gap: 0 !important }
-[data-app-fresh] [data-app-tools] { display: flex !important; flex: 7 1 0 !important; width: auto !important; min-width: 0 !important; gap: 0 !important; overflow: visible !important }
-[data-app-fresh] [data-app-kit] > :not([data-app-tools]) { display: flex !important; flex: 2 1 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; border: 0 !important }
-[data-app-fresh] [data-app-tools] [data-app-tool] { display: flex !important; flex: 1 1 0 !important; min-width: 0 !important; max-width: 32px }
-[data-app-fresh] [data-app-kit] button { display: flex !important; flex: 1 1 0 !important; width: 100% !important; max-width: 32px; min-width: 0 !important; height: 30px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border-radius: 8px !important }
+/* 道具は小さく等間隔に。右端に送るボタン */
+[data-app-fresh] [data-app-foot] { margin: 0 !important; gap: 8px !important; align-items: center !important; justify-content: space-between !important; height: 28px !important }
+[data-app-fresh] [data-app-kit] { flex: 0 1 auto !important; min-width: 0 !important; margin-left: -5px !important; gap: 0 !important }
+[data-app-fresh] [data-app-tools], [data-app-fresh] [data-app-kit] > :not([data-app-tools]) { display: flex !important; flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; border: 0 !important; overflow: visible !important }
+[data-app-fresh] [data-app-tools] [data-app-tool] { display: flex !important; flex: 0 1 28px !important; min-width: 0 !important }
+/* X はこの列を、中身で幅が決まらない箱（container）にしている。幅を渡さないと 0 につぶれる */
+[data-app-fresh] [data-app-tools] { width: calc(var(--app-tools) * 28px) !important }
+[data-app-fresh] [data-app-kit] button { display: flex !important; align-items: center !important; justify-content: center !important; flex: 0 1 28px !important; width: 28px !important; min-width: 0 !important; height: 28px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important }
 [data-app-fresh] [data-app-kit] svg { width: 17px !important; height: 17px !important; color: var(--app-sub) !important }
-[data-app-fresh] [data-app-kit] button:hover { background: color-mix(in srgb, CanvasText 7%, transparent) !important }
-[data-app-fresh] [data-app-kit] button:hover svg { color: CanvasText !important }
+[data-app-fresh] [data-app-kit] button:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, CanvasText 7%, transparent) !important }
+[data-app-fresh] [data-app-kit] button:is(:hover, [aria-expanded="true"]) svg { color: CanvasText !important }
+/* X の「もっと見る」などのメニュー。一覧のメニューと同じ見た目 */
+[data-app-fresh] [data-app-menu] { min-width: 150px !important; padding: 5px !important; box-sizing: border-box; border: 0 !important; border-radius: 12px !important; background: var(--app-card) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 4px 14px rgb(0 0 0 / .14) !important }
+[data-app-fresh] [data-app-choice] { min-height: 0 !important; padding: 5px 10px !important; border-radius: 7px !important; background: none !important; cursor: default !important }
+[data-app-fresh] [data-app-choice], [data-app-fresh] [data-app-choice] * { font: 400 13px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
+[data-app-fresh] [data-app-choice] svg { width: 16px !important; height: 16px !important }
+[data-app-fresh] [data-app-choice]:is(:hover, :focus-visible) { background: AccentColor !important; outline: none !important }
+[data-app-fresh] [data-app-choice]:is(:hover, :focus-visible) * { color: white !important }
 /* 書き始めると「＋」と、文字数の輪が増える。その分の幅を初めから取り、道具のボタンの大きさと位置を変えない */
 [data-app-fresh] [data-app-finish] { flex: none !important; width: 132px !important; margin: 0 !important; gap: 6px !important; align-items: center !important; justify-content: flex-end !important }
 [data-app-fresh] [data-app-finish] > :has([data-app-plus]), [data-app-fresh] [data-app-plus] { transform: none !important; transition: none !important }
@@ -93,7 +106,10 @@
 [data-app-fresh] [data-app-upsell] { display: none !important }
 [data-app-fresh] [data-app-finish]:not(:has([data-app-plus])) [data-app-count] { width: 60px !important }
 [data-app-fresh] [data-app-count] * { font-size: 11px !important; padding: 0 !important }
-[data-app-fresh] [data-app-sendbutton] { flex: none !important; height: 30px !important; min-height: 0 !important; padding: 0 14px !important; border: 0 !important; border-radius: 15px !important; background: AccentColor !important }
-[data-app-fresh] [data-app-sendbutton] * { font-size: 13px !important; font-weight: 600 !important; color: white !important }
+[data-app-fresh] [data-app-sendbutton] { display: flex !important; align-items: center !important; justify-content: center !important; flex: none !important; height: 28px !important; min-height: 0 !important; padding: 0 14px !important; border: 0 !important; border-radius: 14px !important; opacity: 1 !important; background: AccentColor !important; transition: background-color .15s ease-out !important }
+[data-app-fresh] [data-app-sendbutton] * { font-size: 13px !important; font-weight: 600 !important; color: white !important; opacity: 1 !important }
+/* 送れないうちは沈めておく */
+[data-app-fresh] [data-app-sendbutton]:disabled { background: color-mix(in srgb, CanvasText 8%, transparent) !important }
+[data-app-fresh] [data-app-sendbutton]:disabled * { color: var(--app-sub) !important }
 [data-app-fresh] [data-app-plus] { width: 24px !important; min-width: 0 !important; height: 24px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: color-mix(in srgb, CanvasText 8%, transparent) !important }
 [data-app-fresh] [data-app-plus] svg { width: 13px !important; height: 13px !important; color: var(--app-sub) !important }
