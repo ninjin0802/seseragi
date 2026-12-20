@@ -55,6 +55,9 @@ const MARKERS = {
   searchForm: { css: 'form[role="search"]', checked: '2026-12-20' },
   // 投稿でない通知（いいね、リポストなど）と、その相手のアイコンの並び
   notice: { now: 'li[data-key^="notification"] [role="link"], li[data-key^="notification"] [data-navigation-stop]', css: '[data-testid="notification"]', checked: '2026-12-20' },
+  // 通知の一覧の行と、行の先頭の絵（種類が分かる）
+  noticeRow: { now: 'li[data-key^="notification"]', checked: '2026-12-20' },
+  noticeMark: { now: 'svg[data-icon]', checked: '2026-12-20' },
   noticeFaces: { css: '[data-testid="notification"] [role="list"]', checked: '2026-12-20' },
   trend: { now: '[role="link"][data-href^="/search"], [role="link"][data-href^="/i/trending"], [role="link"][data-href^="https://x.com/search"]', css: '[data-testid="trend"]', checked: '2026-12-20' },
   banner: { css: 'div[role="button"]:has(img)', checked: '2026-12-20' },
@@ -81,6 +84,9 @@ const MARKERS = {
   composeBox: { css: '[role="dialog"][data-composer]', checked: '2026-12-20' },
   // 書き込み欄で引用する投稿。入力欄の下に出る（返信先は上）。古い版は本物で見ていない
   quoteCard: { now: 'article', css: '[data-testid="tweet"], div[role="link"]', checked: '2026-12-21' },
+  // 書き込み欄の見出しと本文の入れ物、勧誘の箱
+  composePart: { css: '[data-slot]:not(button)', checked: '2026-12-21' },
+  composeUpsellBox: { css: '[role]', checked: '2026-12-20' },
   composeCount: { css: '[role="progressbar"]', checked: '2026-12-20' },
   composeUpsell: { css: 'a[href^="/i/premium_sign_up"]', checked: '2026-12-20' },
   composeSpare: { css: '[data-truncator]', checked: '2026-12-20' },
@@ -101,6 +107,8 @@ const MARKERS = {
   // 書きかけで閉じるときの「ポストを保存しますか？」
   askSheet: { now: '[role="dialog"][data-nested]', css: '[data-testid="confirmationSheetDialog"]', checked: '2026-12-20' },
   askButton: { now: '[role="dialog"][data-nested] button', css: '[data-testid="confirmationSheetDialog"] button', checked: '2026-12-20' },
+  // 写真の拡大の閉じるボタン
+  viewerClose: { now: 'button:has([data-icon="icon-close-md"])', checked: '2026-12-20' },
   // メニューや絵文字の一覧など、X が画面に重ねて出すものの入れ物
   layers: { css: '#layers', checked: null },
   // 書き込み欄の上に開く、絵文字などの一覧
@@ -130,6 +138,8 @@ const upsellBox = e => {
     : parent => ['profileName', 'homeTab', 'row', 'listName'].some(name => one(name, parent));
   return boxBelow(e, stop);
 };
+/** 通知の行の先頭の絵の名前と、その種類 */
+const NOTICE_KINDS = { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' };
 const actionsOf = post => one('reply', post)?.closest('[role="group"]');
 const photosOf = post => one('video', post) ? null : one('photo', post)?.closest('div[aria-labelledby]');
 // X が 12px ずつ空けている枠：投稿の上（リポストの表示などが入る）と、本文の列の下

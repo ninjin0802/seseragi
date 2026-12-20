@@ -443,8 +443,8 @@ function tally(wait = 60000) {
 /** 通知の一覧の上に増えた行の、種類と相手の名前を送る。文も番号も送らない。見分けられる状態なら true（旧版、ほかのタブ、下を読んでいる、はじめて見る、なら false） */
 const met = new Set();
 function sift() {
-  if (location.pathname !== '/notifications' || document.querySelector('li[data-key]')?.dataset.index !== '0') return false;
-  const rows = [...document.querySelectorAll('li[data-key^="notification"]')], isFirst = !met.size, old = rows.findIndex(e => met.has(e.dataset.key));
+  if (location.pathname !== '/notifications' || !isNew() || one('row')?.dataset.index !== '0') return false;
+  const rows = all('noticeRow'), isFirst = !met.size, old = rows.findIndex(e => met.has(e.dataset.key));
   const fresh = (old < 0 ? rows : rows.slice(0, old)).slice(0, 50);
   rows.forEach(e => met.add(e.dataset.key));
   if (isFirst) return false;
@@ -452,7 +452,7 @@ function sift() {
   return true;
 }
 /** いいねとフォローは先頭の絵で、返信とメンションは投稿そのものの形で見分ける */
-const kindOf = row => one('reply', row) ? 'reply' : { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' }[row.querySelector('svg[data-icon]')?.dataset.icon] ?? 'other';
+const kindOf = row => one('reply', row) ? 'reply' : NOTICE_KINDS[one('noticeMark', row)?.dataset.icon] ?? 'other';
 const tidyName = text => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 50);
 /** 相手のプロフィールへのリンクだけを見る。投稿の文が名前に化けないように。名前が絵文字だけなら、隣の @ の名前になる */
 const nameIn = row => tidyName([...row.querySelectorAll('a[href]')].find(e => /^\/\w+$/.test(e.pathname) && e.textContent.trim())?.textContent);
@@ -589,7 +589,7 @@ function pick(menu) {
 }
 /** 拡大を閉じる。列の上に何かを出す前に、アプリが呼ぶ */
 function shut() {
-  const button = VIEWING.test(location.pathname) && document.querySelector('[data-app-knob] button:has([data-icon="icon-close-md"])');
+  const button = VIEWING.test(location.pathname) && [...document.querySelectorAll('[data-app-knob]')].map(e => one('viewerClose', e)).find(Boolean);
   if (button) button.click();
   return !!button;
 }
