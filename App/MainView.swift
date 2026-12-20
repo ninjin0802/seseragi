@@ -116,6 +116,7 @@ struct ColumnView: View {
                     .overlay {
                         if let cover = browser.cover ?? browser.still {
                             Image(nsImage: cover).resizable().offset(y: space.safeAreaInsets.top).background(Paper()).clipped().accessibilityHidden(true)
+                                .compositingGroup() // 写しと地を別々に薄くすると、途中が明るくなる
                                 .transition(.asymmetric(insertion: .identity, removal: browser.isPulling ? .identity : .opacity)) // だんだん濃くすると、裏の画面が透ける。引っ張ったときは、戻る動きと重なってぶれる
                         } else if browser.isStarting {
                             Draft().padding(.top, space.safeAreaInsets.top).background(Paper()).accessibilityLabel("読み込み中")

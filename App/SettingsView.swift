@@ -62,7 +62,7 @@ private struct GeneralTab: View {
                         Label("macOS で通知が許可されていません", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     }
                 }
-                Text("種類と件数だけを出します。DM のほかの種類は、通知の列が出ているときに見分けます。列がなければ「新しい通知」とだけ出ます。").font(.caption).foregroundStyle(.secondary)
+                Text("相手の名前と、種類と件数を出します。文は出しません。DM のほかの種類は、通知の列が出ているときに見分けます。列がなければ「新しい通知」とだけ出ます。").font(.caption).foregroundStyle(.secondary)
             }
             if browser.selfPath == nil {
                 TextField("自分の利用者名", text: $name, prompt: Text("ページから分からないときだけ"))

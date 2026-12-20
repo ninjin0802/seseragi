@@ -104,6 +104,12 @@ final class Deck {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// 通知の一覧を見に行くのは、60 秒に 1 回まで
     @ObservationIgnored private var lookedAt = Date.distantPast
+    /// 届いたのに、まだ知らせていない DM の数
+    @ObservationIgnored private var newCalls = 0
+    @ObservationIgnored private var callTask: Task<Void, Never>?
+    /// DM の一覧を、次に見えないところで開いてよい時刻
+    @ObservationIgnored private var calledAt = Date.distantPast
+    @ObservationIgnored private var tidyTask: Task<Void, Never>?
     @ObservationIgnored private var closed = false
 
     var isFull: Bool { columns.count >= settings.columnLimit }
@@ -128,6 +134,16 @@ final class Deck {
             desk?.paint(paper)
         }
         mutes.changed = { [weak self] in self?.columns.forEach { $0.pushConfig() } }
+        // 列を 1 つずつ片づける（仕様 6.17）
+        tidyTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                for column in self?.columns ?? [] where column.needsTidying {
+                    Task { await column.tidy() } // 1 つの列が止まっても、ほかの列を待たせない
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+        }
     }
 
     func save() {
@@ -143,12 +159,45 @@ final class Deck {
     func tell(notices: Int, chats: Int, from browser: Browser) {
         guard browser === columns[0] else { return }
         let newChats = unread.update(notices: notices, chats: chats)
-        if newChats > 0 { post(noticeText([NoticeKind](repeating: .chat, count: newChats), chosen: settings.notices), opens: .chat) }
+        if newChats > 0, settings.notices.contains(.chat) {
+            newCalls += newChats
+            if callTask == nil { callTask = Task { [weak self] in await self?.tellCalls() } }
+        }
         guard noticeTask == nil, unread.waiting > 0 else { return }
         noticeTask = Task { [weak self, rest = 60 + lookedAt.timeIntervalSinceNow] in
             if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
             if !Task.isCancelled { await self?.lookAtNotices() }
         }
+    }
+
+    private func tellCalls() async {
+        defer { callTask = nil }
+        while newCalls > 0, !closed {
+            let count = newCalls
+            newCalls = 0
+            let names = await callers(count), left = min(count, unread.chats) // 調べている間に、ほかの端末で読まれた分は知らせない
+            if closed { return }
+            post(noticeText((0..<left).map { News(.chat, names.indices.contains($0) ? names[$0] : "") }, chosen: [.chat]), opens: .chat)
+        }
+    }
+
+    /// DM がだれからか。一覧だけを見て、会話は開かない（開くと既読になる）。一覧が出ていなければ、見えないところで開いて、読んだら捨てる。分からなければ空
+    private func callers(_ count: Int) async -> [String] {
+        let shown = columns.first { $0.path == "/i/chat" }
+        if shown == nil {
+            // 前面にいる間は、どのみち通知は出ない。開くのは 60 秒に 1 回まで、開けなかったら 10 分休む
+            guard !NSApplication.shared.isActive, !ProcessInfo.processInfo.isLowPowerModeEnabled, calledAt < .now, await !NoticeCenter.shared.isDenied() else { return [] }
+        }
+        let browser = shown ?? Browser(settings: settings, mutes: mutes, column: Column(kind: .chat))
+        if shown == nil { browser.startUnseen() }
+        defer { if shown == nil { browser.close() } }
+        var names: [String] = []
+        for _ in 0..<(shown == nil ? 60 : 10) where names.count < count && !closed {
+            try? await Task.sleep(for: .milliseconds(500))
+            names = await browser.callers(count)
+        }
+        if shown == nil { calledAt = .now + (names.isEmpty ? 600 : 60) }
+        return names
     }
 
     /// 種類は、通知の列を取り直して見分ける。できなければ、数だけを知らせる。待つ間に読まれたか、知らせ終えていれば、何もしない
@@ -161,18 +210,18 @@ final class Deck {
             // 前の一覧が先に出て、新しい行はあとから届く。届くと tell(_:from:) が知らせて、waiting が 0 になる
             for _ in 0..<30 where unread.waiting > 0 { try? await Task.sleep(for: .milliseconds(200)) }
         }
-        if unread.waiting > 0, !closed { post("新しい通知 \(unread.waiting) 件", opens: .notifications) }
+        if unread.waiting > 0, !closed { post(("新しい通知 \(unread.waiting) 件", ""), opens: .notifications) }
         unread.told()
     }
 
     /// 通知の列に、新しい行が出た。同じ画面の列が 2 つあっても、1 回だけ
-    func tell(_ kinds: [NoticeKind], from browser: Browser) {
+    func tell(_ news: [News], from browser: Browser) {
         guard browser === columns.first(where: { $0.page == .notifications }) else { return }
         unread.told()
-        post(noticeText(kinds, chosen: settings.notices), opens: .notifications)
+        post(noticeText(news, chosen: settings.notices), opens: .notifications)
     }
 
-    private func post(_ text: String?, opens target: Browser.Target) {
+    private func post(_ text: (title: String, body: String)?, opens target: Browser.Target) {
         if let text { NoticeCenter.shared.post(text, opens: target, sounds: settings.noticeSound) }
     }
 
@@ -337,6 +386,7 @@ final class Deck {
     /// アカウントを離れる
     func close() {
         noticeTask?.cancel()
+        tidyTask?.cancel()
         closed = true
         deskTimer?.cancel()
         desk?.stop()

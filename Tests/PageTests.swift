@@ -406,7 +406,7 @@ struct PageTests {
         try await b.open("https://x.com/home", Sample.page((0..<30).map { _ in SamplePost() }))
         // 30 秒たつまでは頼まない。たったら、アプリに1回だけ読み直しを頼む
         let move = "const go = async (y, own) => { await new Promise(r => setTimeout(r, own ? 0 : 1200)); if (own) dispatchEvent(new WheelEvent('wheel')); scrollTo(0, y); await new Promise(r => setTimeout(r, 100)); }; "
-        func asked() -> Int { b.messages.filter { $0 == .refresh }.count }
+        func asked() -> Int { b.messages.filter { if case .refresh = $0 { true } else { false } }.count }
         #expect(try await b.js("return window.komado.refresh()") as? Bool == false)
         try await b.js("window.komado.refresh(0); window.komado.refresh()")
         try await b.settle() // 知らせは、呼び出しの返事より遅れて届くことがある
@@ -426,12 +426,13 @@ struct PageTests {
         document.querySelector('#list').insertAdjacentHTML('afterbegin', html);
         document.querySelector('#list button').addEventListener('click', () => window.hits++);
         """, ["html": Sample.news])
-        let show = "window.komado.refresh(); return window.hits"
+        let show = "return window.komado.refresh()"
         // 下を読んでいる間は押さない
-        #expect(try await b.js(move + "await go(900, true); " + show) as? Int == 0)
-        #expect(try await b.js(move + "await go(0, true); " + show) as? Int == 1)
+        #expect(try await b.js(move + "await go(900, true); " + show) as? Bool == false)
+        #expect(try await b.js(move + "await go(0, true); " + show) as? Bool == true)
+        #expect(try await b.js("return window.hits") as? Int == 0) // 押すのは、アプリが写しを重ねてから
         // 操作した直後は押さない
-        #expect(try await b.js("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); " + show) as? Int == 1)
+        #expect(try await b.js("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); " + show) as? Bool == false)
         // 間隔は設定で変わる
         let after = "performance.now = () => 1e9 + ms; return window.komado.refresh()"
         try await b.open("https://x.com/home", Sample.page([SamplePost()]))
@@ -696,21 +697,21 @@ struct PageTests {
         return [ok, kept, y > 50, path.every((v, i) => !i || v <= path[i - 1]), path.length > 40 && step < y / 12, scrollY === 0]
         """) as? [Bool]
         #expect(result == [true, true, true, true, true, true])
-        // 遠くからは、隠して近くへ移し、そこから流す
+        // 遠くからは、アプリに写しを頼む。その下で近くへ移し、そこから流す
         try await b.open("https://x.com/home", Sample.page((0..<80).map { _ in SamplePost() }))
         let far = try await b.js("""
         scrollTo(0, 3000);
         await new Promise(r => setTimeout(r, 1200));
         const from = scrollY;
         window.path.length = 0;
-        window.komado.refresh();
-        const veiled = document.documentElement.hasAttribute('data-app-veil');
+        const asked = window.komado.refresh(), stays = scrollY === 3000;
+        const ok = await window.komado.renew(true), near = scrollY < innerHeight;
         await new Promise(r => setTimeout(r, 2500));
-        return [from === 3000, veiled, !document.documentElement.hasAttribute('data-app-veil'), Math.max(...window.path) < innerHeight, scrollY === 0]
+        return [from === 3000 && asked && stays, ok, near, Math.max(...window.path) < innerHeight, scrollY === 0]
         """) as? [Bool]
         #expect(far == [true, true, true, true, true])
         // 「視差効果を減らす」がオンなら、流さずに移る
-        #expect(try await b.js("window.still = true; scrollTo(0, 3000); await new Promise(r => setTimeout(r, 1200)); window.komado.refresh(); return scrollY") as? Double == 0)
+        #expect(try await b.js("window.still = true; scrollTo(0, 300); await new Promise(r => setTimeout(r, 1200)); window.komado.refresh(); return scrollY") as? Double == 0)
     }
 
     @Test func peekMovesToAnotherPerson() async throws {
