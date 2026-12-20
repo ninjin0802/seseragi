@@ -20,6 +20,8 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored private var work: Task<Void, Never>?
     /// X が出している画面。読み込んでいなければ nil、投稿画面を離れていれば空
     @ObservationIgnored private var place: String?
+    /// X の中で移っている途中。通り道のホームを、書き終えたと取り違えない
+    @ObservationIgnored private var isMoving = false
 
     static var script: String { pageScript("compose") }
     private static let blank = "/compose/post"
@@ -36,7 +38,7 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.uiDelegate = self
         watch = webView.observe(\.url) { [weak self] view, _ in
             MainActor.assumeIsolated {
-                guard let self, let path = view.url?.path(), !isComposing(path), self.place != nil, self.place != "" else { return }
+                guard let self, let path = view.url?.path(), !isComposing(path), self.place != nil, self.place != "", !self.isMoving else { return }
                 self.place = ""
                 done()
             }
@@ -111,7 +113,11 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
             let ready = place == "" ? true : await canWrite(within: 10)
             if Task.isCancelled || (ready && place == path) { return }
             place = path
-            if ready, await ask("go", argument: path), await canWrite(within: 3) { return }
+            if ready {
+                isMoving = true
+                defer { isMoving = false }
+                if await ask("go", argument: path), await canWrite(within: 3) { return }
+            }
             if Task.isCancelled { return }
         }
         place = path

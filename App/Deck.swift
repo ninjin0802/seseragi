@@ -95,6 +95,8 @@ final class Deck {
     private(set) var active: Browser
     /// 使い回す書き込み欄。閉じている間も持っておく
     @ObservationIgnored private var desk: Composer?
+    @ObservationIgnored private var deskTimer: Task<Void, Never>?
+    @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var closed = false
 
     var isFull: Bool { columns.count >= settings.columnLimit }
@@ -244,13 +246,33 @@ final class Deck {
     private func putAway() {
         composer?.rest()
         columns.forEach { $0.composer = nil }
+        keepDesk()
+    }
+
+    /// 書き込み欄は 1 枚で 200 MB 以上使う。しばらく使わなければ手放す
+    private func keepDesk() {
+        deskTimer?.cancel()
+        deskTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(180))
+            guard !Task.isCancelled, let self, composer == nil else { return }
+            desk?.stop()
+            desk = nil
+        }
+    }
+
+    /// すぐ開けるように用意する。ボタンにマウスを乗せたときにも呼ぶ
+    func warmDesk() {
+        guard !closed, composer == nil, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        if desk == nil { makeDesk().warm() }
+        keepDesk()
     }
 
     /// 一覧が落ち着いてから、書き込み欄を 1 回だけ用意する
     func prepareDesk() async {
-        guard desk == nil, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard !isPrepared else { return }
+        isPrepared = true
         try? await Task.sleep(for: .seconds(3))
-        if desk == nil, !closed { makeDesk().warm() }
+        warmDesk()
     }
 
     func togglePlain() {
@@ -264,6 +286,7 @@ final class Deck {
     /// アカウントを離れる
     func close() {
         closed = true
+        deskTimer?.cancel()
         desk?.stop()
         desk = nil
         columns.forEach { $0.close() }

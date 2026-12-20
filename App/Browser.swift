@@ -49,6 +49,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private(set) var isStarting: Bool
     /// 写真か動画を拡大しているか。その間は、ページを列から窓いっぱいへ移す
     private(set) var isViewing = false { didSet { if isViewing != oldValue { clear() } } }
+    /// 拡大の間、列に残す一覧の写し。ページが窓いっぱいに移ると、列が空になる
+    private(set) var still: NSImage?
+    @ObservationIgnored private var viewTask: Task<Void, Never>?
     @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var isReturning = false
     var notice: String?
@@ -172,6 +175,23 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         pushConfig()
     }
 
+    /// 写しを敷いてからページを移し、戻すときは、ページが元の幅で描かれてから写しを外す（仕様 6.1）
+    private func view(_ on: Bool) {
+        viewTask?.cancel()
+        if !on { isViewing = false }
+        viewTask = Task {
+            if on {
+                let image = still == nil ? try? await webView.takeSnapshot(configuration: nil) : still
+                if Task.isCancelled { return }
+                still = image
+                isViewing = true
+            } else {
+                try? await Task.sleep(for: .milliseconds(200))
+                if !Task.isCancelled { still = nil }
+            }
+        }
+    }
+
     /// 写真の背景と、写真の拡大では、ページを透かす。公開の方法がないので、使えない版ではふつうの地のままにする
     private func clear() {
         if webView.responds(to: Selector(("_setDrawsBackground:"))) { webView.setValue(settings.backdrop != .photo && !isViewing, forKey: "drawsBackground") }
@@ -252,7 +272,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             missing = names
             if isBroken { log.error("broken markers \(names.joined(separator: ","), privacy: .public)") }
         case .theme(let dark): isDark = dark
-        case .viewing(let on): isViewing = on
+        case .viewing(let on): view(on)
         case .stats(let ads, let count): hidden = (ads, count)
         case .ruleError(let id, let reason): if reason == "slow" { mutes.stop(id) }
         }
@@ -471,7 +491,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         // 取り直しの途中で、利用者が読み直した
         if renewal.step != .reloading { advance(.stopped, renewal.stamp) }
         startTask?.cancel()
+        viewTask?.cancel()
         isViewing = false
+        still = nil
         isStarting = !settings.plainMode && !isReturning && cover == nil
         startTask = Task {
             try? await Task.sleep(for: .seconds(8))

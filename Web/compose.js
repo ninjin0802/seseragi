@@ -116,7 +116,19 @@ function stay() {
 }
 /** X の中で移る。前の入力欄が残っている間は、書けることにしない */
 let left = null;
-function go(path) {
+async function go(path) {
+  if (isNew()) {
+    const until = async done => { for (const end = performance.now() + 1500; !done() && performance.now() < end;) await new Promise(r => setTimeout(r, 10)); return done(); };
+    // 新しい版は開いたままの札を使い回し、返信先を替えない。一度ホームへ戻して閉じてから開く
+    const box = one('composeBox'), stale = box && one('spot', box);
+    if (box) visit('/home');
+    if (!await until(() => !one('composeBox'))) return false;
+    // X は、閉じてから少したつまで前の返信先を覚えている【確認済：2026-12-20。100 ms で足りた】
+    if (stale) await new Promise(r => setTimeout(r, 150));
+    visit(path);
+    // 返信先が違うまま書かせない。合わなければ、アプリが丸ごと読み直す
+    return until(() => !!one('draft') && !!one('spot', one('composeBox')) === /in_reply_to=/.test(path));
+  }
   left = one('draft');
   visit(path);
   return true;

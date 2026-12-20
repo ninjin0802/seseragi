@@ -112,7 +112,7 @@ struct ColumnView: View {
                     .opacity(browser.isStarting ? 0 : 1)
                     // 写しには、ウィンドウバーの後ろに入る高さが含まれない
                     .overlay {
-                        if let cover = browser.cover {
+                        if let cover = browser.cover ?? browser.still {
                             Image(nsImage: cover).resizable().offset(y: space.safeAreaInsets.top).background(Paper()).clipped().accessibilityHidden(true)
                                 .transition(.asymmetric(insertion: .identity, removal: browser.isPulling ? .identity : .opacity)) // だんだん濃くすると、裏の画面が透ける。引っ張ったときは、戻る動きと重なってぶれる
                         } else if browser.isStarting {
@@ -188,6 +188,7 @@ private struct Sidebar: View {
                 .disabled(!browser.isReady)
                 .accessibilityLabel("新しい投稿")
                 .modifier(DockItem(name: "新しい投稿", hovered: $hovered))
+                .onHover { if $0 { deck.warmDesk() } }
         }
         .padding(.leading, 8)
         .frame(maxHeight: .infinity)

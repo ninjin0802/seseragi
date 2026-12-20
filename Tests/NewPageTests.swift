@@ -631,6 +631,39 @@ struct NewPageTests {
         #expect(try await b.js("return [...new Set(widths)].length") as? Int == 1)
     }
 
+    /// 拡大は、広がって形が決まるまで見せない。X が途中で動かした写真が見えると、ちらつく
+    @Test func theViewerIsShownOnlyOnceItHasSettled() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light")), frame = b.web.frame
+        // 描かれるたびに、見えている写真の場所を控える。サンプルでは画像を読み込まないので、大きさを持たせる
+        try await b.js("""
+        window.seen = []; window.empty = 0;
+        const look = () => {
+          const shot = document.querySelector('#shot'), list = document.querySelector('[data-app-frame]');
+          if (shot && document.documentElement.hasAttribute('data-app-seen')) { const r = shot.getBoundingClientRect(), at = [r.x, r.y, r.width].map(Math.round).join(); if (seen.at(-1) !== at) seen.push(at); }
+          if (innerWidth === usual && getComputedStyle(list).visibility === 'hidden') empty++;
+        }, usual = innerWidth;
+        setInterval(look, 8); // 画面に出ていない窓では、描画に合わせた待ちが進まない
+        history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html);
+        document.querySelector('#shot').style.minWidth = '300px'
+        """, ["html": New.viewer])
+        for _ in 0..<60 where !b.messages.contains(.viewing(true)) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(try await b.count("[data-app-seen]") == 0)
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).opacity") as? String == "0")
+        // 写真が届いていても、広がるまでは見せない
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await b.count("[data-app-seen]") == 0)
+        b.web.setFrameSize(NSSize(width: frame.width * 3, height: frame.height))
+        try await b.js("let n = 0; const move = setInterval(() => { document.querySelector('#shot').style.translate = `${++n * 9}px`; if (n === 5) clearInterval(move); }, 30)")
+        for _ in 0..<60 where try await b.count("[data-app-seen]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(try await b.js("return seen.length") as? Int == 1)
+        #expect(try await b.js("return empty") as? Int == 0)
+        // 閉じ始めたら、もう見せない
+        try await b.js("history.back()")
+        for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await b.js("document.body.append(document.createElement('i'))"); try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.count("[data-app-seen]") == 0)
+    }
+
     /// 中身がまだの札や、ほかの板には触らない
     @Test func otherPanelsAreLeftAlone() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
@@ -691,6 +724,27 @@ struct NewPageTests {
         try await b.open("https://x.com/compose/post", html)
         _ = try await b.js("return window.komado.dress()")
         return b
+    }
+
+    /// X は開いたままの札を使い回し、閉じた直後も前の返信先を覚えている。違う相手への返信を書かせない
+    @Test(arguments: [(50, true), (100_000, false)])
+    func movingInsideNeverKeepsTheOldReply(_ forgets: Int, _ opens: Bool) async throws {
+        let b = try await writing(New.compose())
+        try await b.js("""
+        const sheet = document.querySelector('[role=dialog]'), spot = Object.assign(document.createElement('div'), { id: 'quoted' });
+        spot.innerHTML = '<div><div data-post-avatar></div></div>';
+        addEventListener('popstate', () => {
+          const on = location.pathname !== '/home', now = performance.now();
+          if (!on) { sheet.remove(); window.left = now; return; }
+          if (sheet.isConnected) return;
+          if (/in_reply_to/.test(location.search)) sheet.querySelector('form').prepend(spot); else if (now - (window.left ?? 0) > forgets) spot.remove();
+          document.body.append(sheet);
+        });
+        """, ["forgets": forgets])
+        #expect(try await b.js("return await window.komado.go('/intent/tweet?in_reply_to=1')") as? Bool == true)
+        #expect(try await b.count("[role=dialog] [data-post-avatar]") == 1)
+        #expect(try await b.js("return await window.komado.go('/compose/post')") as? Bool == opens)
+        if opens { #expect(try await b.count("[role=dialog] [data-post-avatar]") == 0) }
     }
 
     @Test func composerPartsAreFound() async throws {
