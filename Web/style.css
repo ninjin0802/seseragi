@@ -328,7 +328,7 @@
 [data-app-now][data-app-on] [data-app-guess] { min-height: 0 !important; padding: 5px 10px !important; border-radius: 9px !important }
 [data-app-now][data-app-on] [data-app-guess] * { font: 400 13px/17px system-ui, "Hiragino Sans", sans-serif !important }
 [data-app-now][data-app-on] [data-app-guess] > * > * { gap: 10px !important; align-items: center }
-[data-app-now][data-app-on] [data-app-guess] > * > * > :first-child { width: 28px !important; height: 28px !important; flex: none; align-items: center; justify-content: center; border-radius: 8px !important; overflow: hidden }
+[data-app-now][data-app-on] [data-app-guess] > * > * > :first-child:not(:last-child):has(img, svg) { width: 28px !important; height: 28px !important; flex: none; align-items: center; justify-content: center; border-radius: 8px !important; overflow: hidden }
 [data-app-now][data-app-on] [data-app-guess] > * > * > :first-child img { width: 100% !important; height: 100% !important; border-radius: 8px !important }
 [data-app-now][data-app-on] [data-app-guess] svg { width: 14px !important; height: 14px !important }
 [data-app-now][data-app-on] [data-app-guess] > * > * > :last-child > :nth-child(2) * { font-size: 12px !important; color: var(--app-sub) !important }

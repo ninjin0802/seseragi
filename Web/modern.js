@@ -43,7 +43,9 @@ function dressNewRow(row, key) {
   if (key.startsWith('notification')) {
     const note = one('notice', row);
     mark(note, 'note');
-    if (!one('reply', row)) mark(note?.querySelector('article svg'), 'tile'); // 返信の行は投稿と同じ形で、最初の絵は認証バッジや「…」
+    // 返信の行は投稿と同じ形で、最初の絵は認証バッジや「…」。ボタンがあとから届いたら、付けた印を外す
+    if (one('reply', row)) row.querySelectorAll('[data-app-tile]').forEach(e => e.removeAttribute('data-app-tile'));
+    else mark(note?.querySelector('article svg'), 'tile');
     mark(note?.querySelector('[data-measured]'), 'faces');
   } else if (key.startsWith('user-')) all('userCell', row).forEach(e => {
     mark(e, 'person2');
@@ -183,8 +185,15 @@ function narrow() {
   isWide = false;
   root.removeAttribute('data-app-seen');
   send('viewing', { on: false });
-  const free = () => { if (!isWide) { root.removeAttribute('data-app-viewing'); root.removeAttribute('data-app-wide'); } };
-  if (innerWidth === usual) free(); else addEventListener('resize', free, { once: true });
+  const wide = innerWidth;
+  const free = () => {
+    if (isWide) return;
+    // すぐ閉じると、広がったときの合図があとから届く。幅が変わるまで待つ
+    if (innerWidth === wide && wide !== usual) return addEventListener('resize', free, { once: true });
+    root.removeAttribute('data-app-viewing');
+    root.removeAttribute('data-app-wide');
+  };
+  free();
 }
 
 /** 広告かどうかは、行の名前に書いてある */
@@ -258,9 +267,15 @@ function applyNewChrome() {
   if (field) {
     const top = field.closest('[data-app-toprow]'), form = field.closest('form');
     mark(form, 'field');
-    // 欄を左右いっぱいにする。左にアイコンの箱、右に歯車か「…」がある
-    const slot = top && !top.querySelector('[data-app-slot]') && boxBelow(form, parent => [...parent.querySelectorAll('button, a')].some(e => !form.contains(e)));
-    if (slot) { mark(slot, 'slot'); mark(slot.parentElement, 'find'); gone(slot.previousElementSibling); mark(slot.nextElementSibling ?? slot.parentElement.nextElementSibling, 'tail'); }
+    // 欄を左右いっぱいにする。左のアイコンや「戻る」と、右の歯車や「…」は、あとから届いたり替わったりするので、毎回見る
+    const slot = top && (top.querySelector('[data-app-slot]') ?? boxBelow(form, parent => [...parent.querySelectorAll('button, a')].some(e => !form.contains(e))));
+    if (slot) {
+      const line = slot.parentElement;
+      mark(slot, 'slot');
+      mark(line, 'find');
+      gone(slot.previousElementSibling);
+      mark(slot.nextElementSibling ?? (line === top ? null : line.nextElementSibling), 'tail');
+    }
     document.querySelectorAll('[role="listbox"] > [role="option"]').forEach(e => { mark(e, 'guess'); mark(e.parentElement.parentElement, 'guesses'); });
     if (page === 'explore') {
       gone(top, config.place === 'trends');

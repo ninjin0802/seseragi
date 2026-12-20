@@ -70,6 +70,12 @@ struct NewPageTests {
         // 返信の通知は投稿と同じ形。最初の絵（認証バッジや「…」）を、種類の札にしない
         let reply2 = try await ready("/notifications", New.page([New.row("notification-2", New.post(0, head: "<article><svg data-icon=icon-verified></svg></article>").replacing("<article>", with: "<div data-navigation-stop><article>").replacing("</article>", with: "</article></div>"))]))
         #expect(try await reply2.count("[data-app-tile]") == 0)
+        // 返信のボタンがあとから届いても、札の印を残さない
+        let late = try await ready("/notifications", New.page([New.notice(3)]))
+        #expect(try await late.count("[data-app-tile]") == 1)
+        _ = try await late.js("document.querySelector('li article').insertAdjacentHTML('beforeend', '<div data-engagement-action=reply><button>返信</button></div>')")
+        try await late.settle()
+        #expect(try await late.count("[data-app-tile]") == 0)
         // 通知の種類の札は、絵の後ろに薄い地を残す
         let tile = try await looks("[data-app-tile]")
         #expect(tile.contains(picture("heart*")) && tile.contains("linear-gradient"))
@@ -340,6 +346,8 @@ struct NewPageTests {
         let b = try await ready("/explore", New.page([New.trend(1)], top: top), ["place": place])
         #expect(try await b.js("return !document.querySelector('input').offsetHeight") as? Bool == field)
         #expect(try await b.js("return !document.querySelector('[role=tab]').offsetHeight") as? Bool == tabs)
+        // 欄の右に何もなくても、下のタブや一覧を歯車の大きさにしない
+        #expect(try await b.count("[data-app-tail]") == 0)
     }
 
     /// ホームから検索へ移ると、X は同じ帯を使い回し、検索欄をあとから入れる。先に隠した帯を戻す
@@ -354,6 +362,10 @@ struct NewPageTests {
         #expect(try await b.js("return document.querySelector('[role=tab]').offsetHeight") as? Int == 0)
         // 左のアイコンの場所を詰め、左右いっぱいの低い欄にする。下には案内を出す
         #expect(try await b.js("const f = document.querySelector('form').getBoundingClientRect(), g = document.querySelector('#gear').getBoundingClientRect(); return [f.left, f.height, innerWidth - g.right].map(Math.round)") as? [Int] == [12, 28, 12])
+        // 右の歯車と左のボタンが入れ替わっても、形を保つ
+        _ = try await b.js("const s = document.querySelector('[data-app-slot]'); s.nextElementSibling.remove(); s.previousElementSibling.outerHTML = '<button id=back>戻る</button>'; s.insertAdjacentHTML('afterend', '<div><button id=dots>…</button></div>')")
+        try await b.settle()
+        #expect(try await b.js("return [document.querySelector('#back').offsetWidth, document.querySelector('#dots').offsetWidth]") as? [Int] == [0, 24])
         #expect(try await b.js("return getComputedStyle(document.querySelector('main'), '::after').content") as? String == "\"探したい言葉を入れてください\"")
     }
 
@@ -361,10 +373,12 @@ struct NewPageTests {
     @Test func searchGuessesAreLowRows() async throws {
         let b = try await ready("/explore", New.page([New.trend(1)], top: "<button><img alt='@sample_user_9'></button><form role=search><input></form>"), ["place": "search"])
         _ = try await b.js("""
-        document.body.insertAdjacentHTML('beforeend', '<div id=sheet style="position:fixed;top:53px"><div role=listbox><a role=option style="display:flex;padding:10px 12px"><span><span style="display:flex;gap:12px"><div id=face style="width:40px;height:40px;border-radius:99px"><img></div><div><span>作り物</span><span>@sample_user_2</span></div></span></span></a></div></div>');
+        document.body.insertAdjacentHTML('beforeend', '<div id=sheet style="position:fixed;top:53px"><div role=listbox><a role=option style="display:flex;padding:10px 12px"><span><span style="display:flex;gap:12px"><div id=face style="width:40px;height:40px;border-radius:99px"><img></div><div><span>作り物</span><span>@sample_user_2</span></div></span></span></a><a role=option><span><span style="display:flex"><span id=words>作り物の長い言葉を検索</span><span></span></span></span></a></div></div>');
         """)
         try await b.settle()
         #expect(try await b.js("const f = getComputedStyle(document.querySelector('#face')); return [f.width, f.borderRadius, document.querySelector('#sheet').getBoundingClientRect().top, document.querySelector('[role=option]').offsetHeight < 50].join()") as? String == "28px,8px,42,true")
+        // 絵のない候補は、文字を切らない
+        #expect(try await b.js("return document.querySelector('#words').offsetWidth > 100") as? Bool == true)
     }
 
     /// 検索結果にはさまる質問。X の箱と色をやめ、押せるボタンは残す【確認済：2026-12-20、本物の並び】
@@ -766,6 +780,8 @@ struct NewPageTests {
         #expect(try await width() == usual)
         try await b.js("history.back(); document.querySelector('#layer').remove()")
         for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await Task.sleep(for: .milliseconds(50)) }
+        // すぐ閉じると、広がったときの合図があとから届く。戻ったと取り違えない
+        try await b.js("dispatchEvent(new Event('resize'))")
         #expect(try await width() == usual)
         b.web.setFrameSize(frame.size)
         for _ in 0..<60 where try await b.count("[data-app-viewing]") == 1 { try await Task.sleep(for: .milliseconds(50)) }
