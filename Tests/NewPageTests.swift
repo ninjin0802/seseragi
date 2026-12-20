@@ -567,7 +567,7 @@ struct NewPageTests {
         let b = try await ready("/home", New.page([New.tweet(0)]))
         #expect(try await b.js("return window.komado.isResting(10000)") as? Bool == true)
         #expect(WKWebView.canReleaseSpare)
-        b.web.releaseSpare()
+        await b.web.releaseSpare()
         try await Task.sleep(for: .seconds(1))
         try await b.js("window.kept = 1; document.querySelector('[role=article]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
         #expect(try await b.js("return window.kept") as? Int == 1)
@@ -576,6 +576,21 @@ struct NewPageTests {
         try await b.open("https://x.com/home", New.page([New.tweet(0)]))
         try await b.js("dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 3 }))")
         #expect(try await b.js("return window.komado.isResting(0) && !window.komado.isResting(10000)") as? Bool == true)
+    }
+
+    /// WebKit は、プロセスの中のページが窓に入り直さないと、2 回目から何も手放さない（仕様 6.17）
+    @Test func tidyingWorksEveryTime() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("window.told = 0; document.addEventListener('visibilitychange', () => told++); addEventListener('resize', () => told++)")
+        for _ in 0..<3 {
+            try await b.js("window.spare = Array.from({ length: 100 }, () => new WeakRef({}))")
+            try await Task.sleep(for: .milliseconds(300))
+            await b.web.releaseSpare()
+            try await Task.sleep(for: .milliseconds(500))
+            let left = try #require(try await b.js("return spare.filter(r => r.deref()).length") as? Int)
+            #expect(left < 20)
+        }
+        #expect(try await b.js("return window.told") as? Int == 0) // ページには気付かせない
     }
 
     @Test func unreadCountsComeFromTheMenu() async throws {

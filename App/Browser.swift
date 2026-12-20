@@ -360,9 +360,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard await call("return window.komado?.isResting(10000) && !window.komado.isPlaying()") as? Bool == true, !isViewing, composer == nil, peekBox == nil, let stamp = await putCover() else { return }
         tidied = .now
         // 片づけた直後の 1 コマは、ページがまっ白になる。写しが画面に出てから、その下で行う
-        try? await Task.sleep(for: .milliseconds(150))
-        guard renewal.stamp == stamp else { return }
-        webView.releaseSpare()
+        await webView.releaseSpare { renewal.stamp == stamp }
         try? await Task.sleep(for: .milliseconds(500))
         advance(.done, stamp)
     }
@@ -595,12 +593,23 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 }
 
 extension WKWebView {
-    private static let rest = Selector(("_processWillSuspendForTesting:")), wake = Selector(("_processDidResumeForTesting"))
-    static var canReleaseSpare: Bool { instancesRespond(to: rest) && instancesRespond(to: wake) }
+    private static let rest = Selector(("_processWillSuspendForTesting:")), wake = Selector(("_processDidResumeForTesting")), join = Selector(("_setRelatedWebView:"))
+    static var canReleaseSpare: Bool { instancesRespond(to: rest) && instancesRespond(to: wake) && WKWebViewConfiguration.instancesRespond(to: join) }
 
     /// 休ませる前の片づけ（使っていないメモリ、展開した画像、組み立てたスクリプトを捨てる）だけをさせて、すぐ起こす。1 コマだけ白くなるので、写しの下で呼ぶ。自分のページだけに効く。公開の方法がないので、使えない版では何もしない
-    func releaseSpare() {
+    func releaseSpare(if isCovered: () -> Bool = { true }) async {
         guard Self.canReleaseSpare else { return }
+        // WebKit は、前に手放してから同じプロセスのどれかのページが窓に入り直すまで、何も手放さない。空のページを隣に作り、出さない窓へ入れる（仕様 6.17）
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = configuration.websiteDataStore
+        config.perform(Self.join, with: self)
+        let neighbor = WKWebView(frame: NSRect(x: 0, y: 0, width: 1, height: 1), configuration: config)
+        let room = NSWindow(contentRect: neighbor.frame, styleMask: [], backing: .buffered, defer: true)
+        room.isReleasedWhenClosed = false
+        room.contentView?.addSubview(neighbor)
+        defer { neighbor.removeFromSuperview() }
+        try? await Task.sleep(for: .milliseconds(150)) // 窓に入ったことが伝わり、写しが画面に出るまで
+        guard isCovered() else { return }
         let done: @convention(block) () -> Void = {}
         perform(Self.rest, with: done)
         perform(Self.wake) // 返事を待つと、その 2.5 秒の間まっ白になる
