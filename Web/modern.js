@@ -124,16 +124,16 @@ function dressNewCard(card) {
 function dressViewer() {
   const boxes = VIEWING.test(location.pathname) ? [...document.querySelectorAll('[role="dialog"]')] : [];
   if (!boxes.length) hasGivenUp = false;
-  const box = boxes.find(e => e.querySelector('[data-engagement-action="reply"]')) ?? boxes.find(e => e.hasAttribute('data-app-viewer')) ?? (hasGivenUp ? null : boxes[0]);
+  const box = boxes.find(e => e.querySelector('[data-engagement-action="reply"]')) ?? boxes.find(e => e.hasAttribute('data-app-viewer')) ?? boxes[0];
   if (!box) return narrow();
+  const bar = box.querySelector('[data-engagement-action="reply"]')?.closest('[role="group"]');
+  let foot = bar;
+  while (foot && foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
+  const parts = [...foot?.parentElement.children ?? []], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
+  if (hasGivenUp && !stage) return narrow();
   // 中身がまだでも、X の黒い画面が描かれる前に隠して、広げ始める
   mark(box, 'viewer');
   widen();
-  const bar = box.querySelector('[data-engagement-action="reply"]')?.closest('[role="group"]');
-  if (!bar) return;
-  let foot = bar;
-  while (foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
-  const parts = [...foot.parentElement.children], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
   if (!stage) return; // 写真がまだ届いていない
   mark(bar, 'deck');
   mark(foot, 'dockbar');

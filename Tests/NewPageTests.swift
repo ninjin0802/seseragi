@@ -606,6 +606,8 @@ struct NewPageTests {
         #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
         // 書き込み欄は一覧の上に出るので、返信を押したら拡大は閉じる
         try await b.js("document.querySelector('#x').onclick = () => { history.back(); document.querySelector('#layer').remove(); }; document.querySelector('#answer').click()")
+        #expect(try await b.js("return window.komado.shut()") as? Bool == true) // アプリが、書き込み欄を出す前に呼ぶ
+        #expect(try await b.js("return window.komado.shut()") as? Bool == false) // 2 回戻らない
         try await b.settle()
         #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
         #expect(b.messages.last { if case .viewing = $0 { true } else { false } } == .viewing(false))
@@ -662,6 +664,29 @@ struct NewPageTests {
         try await b.js("history.back()")
         for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await b.js("document.body.append(document.createElement('i'))"); try await Task.sleep(for: .milliseconds(50)) }
         #expect(try await b.count("[data-app-seen]") == 0)
+    }
+
+    /// 投稿の画面から、その返信の写真を開いたとき。横の列の返信は、後ろの投稿ではなく、写真の投稿へ
+    @Test func replyingBesideAPhotoGoesToThatPost() async throws {
+        let b = try await ready("/sample_user_1/status/1000000000000000001", New.page([New.tweet(1)]))
+        try await b.js("""
+        history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html);
+        const row = document.querySelector('[data-app-frame] li[data-key]').cloneNode(true); row.id = 'beside'; row.querySelector('[data-href]').removeAttribute('data-href'); document.querySelector('#viewer').append(row);
+        """, ["html": New.viewer])
+        try await b.settle()
+        try await b.js("document.querySelector('#beside [data-engagement-action=reply] button').click()")
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+    }
+
+    /// 写真が届かないときは X の見た目に戻し、ページが動くたびに開け閉めを繰り返さない
+    @Test func aViewerWithoutAPhotoIsGivenUpOnce() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#shot').remove()", ["html": New.viewer])
+        for _ in 0..<80 where !b.messages.contains(.viewing(false)) { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<5 { try await b.js("document.querySelector('#viewer').append(document.createElement('i'))"); try await Task.sleep(for: .milliseconds(50)) }
+        #expect(b.messages.filter { if case .viewing = $0 { true } else { false } } == [.viewing(true), .viewing(false)])
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).opacity") as? String == "1")
     }
 
     /// 中身がまだの札や、ほかの板には触らない
@@ -732,17 +757,21 @@ struct NewPageTests {
         let b = try await writing(New.compose())
         try await b.js("""
         const sheet = document.querySelector('[role=dialog]'), spot = Object.assign(document.createElement('div'), { id: 'quoted' });
-        spot.innerHTML = '<div><div data-post-avatar></div></div>';
         addEventListener('popstate', () => {
-          const on = location.pathname !== '/home', now = performance.now();
-          if (!on) { sheet.remove(); window.left = now; return; }
+          const now = performance.now(), id = /in_reply_to=(\\d+)/.exec(location.search)?.[1];
+          if (location.pathname === '/home') { sheet.remove(); window.left = now; return; }
           if (sheet.isConnected) return;
-          if (/in_reply_to/.test(location.search)) sheet.querySelector('form').prepend(spot); else if (now - (window.left ?? 0) > forgets) spot.remove();
+          if (!spot.isConnected && !sheet.contains(spot) || now - (window.left ?? 0) > forgets) {
+            spot.innerHTML = `<div><div data-post-avatar></div></div><a href="/sample_user_1/status/${id}"></a>`;
+            if (id) sheet.querySelector('form').prepend(spot); else spot.remove();
+          }
           document.body.append(sheet);
         });
         """, ["forgets": forgets])
         #expect(try await b.js("return await window.komado.go('/intent/tweet?in_reply_to=1')") as? Bool == true)
         #expect(try await b.count("[role=dialog] [data-post-avatar]") == 1)
+        #expect(try await b.js("return await window.komado.go('/intent/tweet?in_reply_to=2')") as? Bool == opens)
+        if opens { #expect(try await b.js("return document.querySelector('#quoted a').getAttribute('href')") as? String == "/sample_user_1/status/2") }
         #expect(try await b.js("return await window.komado.go('/compose/post')") as? Bool == opens)
         if opens { #expect(try await b.count("[role=dialog] [data-post-avatar]") == 0) }
     }

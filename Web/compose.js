@@ -120,14 +120,17 @@ async function go(path) {
   if (isNew()) {
     const until = async done => { for (const end = performance.now() + 1500; !done() && performance.now() < end;) await new Promise(r => setTimeout(r, 10)); return done(); };
     // 新しい版は開いたままの札を使い回し、返信先を替えない。一度ホームへ戻して閉じてから開く
-    const box = one('composeBox'), stale = box && one('spot', box);
+    const isReply = /in_reply_to=/.test(path), quoted = () => !!one('spot', one('composeBox'));
+    // 返信先の番号は、札のどこにも出ない。返信から別の返信へは、空の札で前の相手が消えたのを見てから移る
+    if (isReply && one('composeBox') && quoted() && !await go('/compose/post')) return false;
+    const box = one('composeBox'), stale = box && quoted();
     if (box) visit('/home');
     if (!await until(() => !one('composeBox'))) return false;
     // X は、閉じてから少したつまで前の返信先を覚えている【確認済：2026-12-20。100 ms で足りた】
     if (stale) await new Promise(r => setTimeout(r, 150));
     visit(path);
     // 返信先が違うまま書かせない。合わなければ、アプリが丸ごと読み直す
-    return until(() => !!one('draft') && !!one('spot', one('composeBox')) === /in_reply_to=/.test(path));
+    return until(() => !!one('draft') && quoted() === isReply);
   }
   left = one('draft');
   visit(path);

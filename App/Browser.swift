@@ -175,6 +175,15 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         pushConfig()
     }
 
+    private func endViewing() {
+        viewTask?.cancel()
+        isViewing = false
+        still = nil
+    }
+
+    /// 列の上に何かを出す前に、拡大を X のボタンで閉じる
+    func closeViewer() { if isViewing { Task { _ = await call("return window.komado?.shut()") } } }
+
     /// 写しを敷いてからページを移し、戻すときは、ページが元の幅で描かれてから写しを外す（仕様 6.1）
     private func view(_ on: Bool) {
         viewTask?.cancel()
@@ -491,9 +500,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         // 取り直しの途中で、利用者が読み直した
         if renewal.step != .reloading { advance(.stopped, renewal.stamp) }
         startTask?.cancel()
-        viewTask?.cancel()
-        isViewing = false
-        still = nil
+        endViewing()
         isStarting = !settings.plainMode && !isReturning && cover == nil
         startTask = Task {
             try? await Task.sleep(for: .seconds(8))
@@ -515,6 +522,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         log.error("web content process terminated")
         advance(.stopped, renewal.stamp)
+        endViewing() // 残すと、止まったページが窓を覆い、「読み直す」を押せない
         // 1回だけ自動で読み直す。5分以内にまた止まったら利用者に任せる
         if lastCrash.timeIntervalSinceNow < -300 { lastCrash = .now; reload() } else { stopped = true }
     }

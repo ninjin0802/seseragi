@@ -72,7 +72,8 @@ private struct Viewer: View {
         // 列が 1 つのときは、列にいるときと同じく、ページの上をウィンドウバーの後ろへ入れる
         let hasBar = deck.isSingle
         GeometryReader { space in
-            WebView(view: browser.webView, top: hasBar ? space.safeAreaInsets.top : 0).ignoresSafeArea(edges: hasBar ? .top : [])
+            // 消えていく途中でまた開いたとき、もう一度ページを受け取れるよう、閉じたら手放す
+            WebView(view: browser.webView, top: hasBar ? space.safeAreaInsets.top : 0, isAway: !browser.isViewing).ignoresSafeArea(edges: hasBar ? .top : [])
         }
         .background { Rectangle().fill(.regularMaterial).ignoresSafeArea() }
         // 移すと、キーの届く先が外れる。矢印と Esc は X が受け取る

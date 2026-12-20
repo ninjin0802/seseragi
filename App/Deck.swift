@@ -132,6 +132,9 @@ final class Deck {
 
     // MARK: 列をいじる
 
+    /// 拡大は窓いっぱいに出るので、残すと、後ろの列や書き込み欄にキーが届いてしまう
+    private func closeViewer() { columns.forEach { $0.closeViewer() } }
+
     func activate(_ browser: Browser) { if active !== browser { active = browser } }
 
     /// もう列にある画面は、左のドックに出さない
@@ -139,6 +142,7 @@ final class Deck {
 
     /// 左のドックの項目と、⌘1〜⌘6
     func go(_ target: Browser.Target) {
+        closeViewer()
         let first = columns[0], kind = Column.Kind(rawValue: target.rawValue)!
         if !isSingle, active.column.matches(target) {
             if target == .lists, active.column.kind == .list, let id = active.column.detail { active.openList(id) } else { active.go(target) }
@@ -216,6 +220,7 @@ final class Deck {
     /// 書き込み欄を開くだけ。送るのは利用者（仕様 6.4）。返信先なしで、もう開いていれば閉じる
     func compose(replyTo id: String? = nil) {
         let browser = writingColumn
+        closeViewer()
         activate(browser)
         Task {
             if let composer {

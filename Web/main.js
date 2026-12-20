@@ -519,14 +519,16 @@ const onDown = event => {
 const compose = (replyTo = '') => { delete last.compose; send('compose', { replyTo }); };
 /** 返信は、一覧の上の書き込み欄で書く（仕様 6.4） */
 function reply(post) {
-  // 写真の拡大では、投稿の番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
-  const id = (!post ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
-  if (/^\d{1,20}$/.test(id)) {
-    compose(id);
-    // 書き込み欄は一覧の上に出るので、窓いっぱいの拡大は閉じる
-    document.querySelector('[data-app-knob] button:has([data-icon="icon-close-md"])')?.click();
-  }
+  // 写真の拡大では、下のボタンも、横の列で開いている投稿も、番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
+  const id = (!post || post.matches('[data-app-viewer] [data-app-opened]') ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
+  if (/^\d{1,20}$/.test(id)) compose(id);
   return !!id;
+}
+/** 拡大を閉じる。列の上に何かを出す前に、アプリが呼ぶ */
+function shut() {
+  const button = VIEWING.test(location.pathname) && document.querySelector('[data-app-knob] button:has([data-icon="icon-close-md"])');
+  if (button) button.click();
+  return !!button;
 }
 const onClick = event => {
   if (pressed) { pressed = false; event.stopPropagation(); event.preventDefault(); return; }
@@ -558,7 +560,7 @@ const onMenu = event => {
 };
 // アイコンを長押しするか、トラックパッドを押し込んだら、その人の最近の投稿を出してもらう（仕様 6.11）。置いただけのときは、X のプロフィールの札に任せる
 let hovering = null, holdTimer, peeking = false, pressed = false;
-const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
+const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest || event.target.closest('[data-app-viewer]') ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
 function leave() {
   clearTimeout(holdTimer);
   hovering = null;
@@ -854,7 +856,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
