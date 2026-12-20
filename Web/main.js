@@ -669,15 +669,17 @@ function anchor() {
   return post && { path: linkOf(post).pathname, top: post.getBoundingClientRect().top };
 }
 /** 取り直したあと、同じ投稿を同じ高さに戻す。X もあとから位置を直すので、落ち着くまで見る。見つからなければ、いちばん上を見せる */
-async function settle(mark) {
-  for (let i = 0, still = 0; i < 15 && still < 3; i++) {
+async function settle(mark, stays) {
+  const end = performance.now() + 750;
+  for (let still = 0; stays();) {
     const post = mark && all('post').find(e => linkOf(e)?.pathname === mark.path), off = post ? post.getBoundingClientRect().top - mark.top : 0;
-    if (post && Math.abs(off) < 1) still++; else still = 0;
+    still = post && Math.abs(off) < 1 ? still + 1 : 0;
     if (off) place(scrollY + off);
-    await new Promise(done => setTimeout(done, 50));
-    if (!post && i === 14) place(0);
+    if (still > 2) break;
+    if (performance.now() >= end) { if (!post) place(0); break; }
+    await pause(50);
   }
-  if (isFar()) { approach(); await new Promise(done => setTimeout(done, 150)); }
+  if (stays() && isFar()) { approach(); await pause(150); }
 }
 
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
@@ -730,13 +732,14 @@ function disable() {
 }
 
 // ---- アプリから呼ばれる。どれも利用者がアプリのボタンを押した直後の1回だけ（仕様 1.3） ----
+// 待つ長さは、回数ではなく時計で決める。窓が隠れると WebKit が待ちを 1 秒刻みに延ばすので、回数では 10 倍以上になる（仕様 14.4）
+const pause = ms => new Promise(done => setTimeout(done, ms));
 async function until(look) {
-  for (let i = 0; i < 40; i++) {
+  for (const end = performance.now() + 4000; ;) {
     const found = look();
-    if (found) return found;
-    await new Promise(done => setTimeout(done, 100));
+    if (found || performance.now() >= end) return found || null;
+    await pause(100);
   }
-  return null;
 }
 
 /** X の起動が終わっていなければ、何もしない */
@@ -753,16 +756,22 @@ const canPull = () => scrollY <= 20 && !turning && !IDLE.has(route.page) && !one
 async function renew() {
   // 新しい版の設定は一覧の上に重なるだけなので、何もない画面を通る。どちらも通信は起きない
   const here = location.pathname + location.search, away = isNew() ? '/i/blank' : '/settings/about', mark = anchor();
-  if (turning || !one('column')) return false;
+  if (turning) return true; // もう取り直している。失敗と答えると、アプリが丸ごと読み直す
+  if (!one('column')) return false;
+  const from = location.pathname, stays = () => location.pathname === from;
   turning = true;
   glide = null;
   try {
     visit(away, true);
-    if (!await until(() => !one('row'))) return false;
+    const left = await until(() => location.pathname !== away || !one('row'));
     if (location.pathname !== away) return true; // その間に利用者が別の画面へ移った
+    if (!left) return false;
     visit(here, true);
-    if (!await until(() => one('row'))) return false;
-    await settle(mark);
+    const back = await until(() => !stays() || one('row'));
+    if (!stays()) return true;
+    if (!back) return false;
+    await settle(mark, stays);
+    if (!stays()) return true;
     following = true;
     soon(350); // アプリが写しを外してから
     return true;

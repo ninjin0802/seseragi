@@ -44,6 +44,9 @@ private struct GeneralTab: View {
                 Text("\(Int(settings.refreshSeconds))秒").monospacedDigit().frame(width: 44, alignment: .trailing)
             }
             .disabled(!settings.autoRefresh)
+            if let count = browser.deck?.columns.count, case let pace = Renewal.pace(settings.refreshSeconds, columns: count), pace > settings.refreshSeconds {
+                Text("列が \(count) つあるので、いまは \(Int(pace)) 秒おき").font(.caption).foregroundStyle(.secondary)
+            }
             Stepper("列の上限：\(settings.columnLimit)", value: $settings.columnLimit, in: Settings.columnRange)
             Toggle("ドックで開いたときに列を増やす", isOn: $settings.dockAddsColumns)
             Toggle("広告を隠す", isOn: $settings.hideAds)

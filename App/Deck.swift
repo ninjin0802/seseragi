@@ -90,7 +90,7 @@ final class Deck {
     let settings: Settings
     let mutes: MuteStore
     /// 先頭はタイムラインの定位置。ほかの画面を見せている間も、動かさず、保存するのはホーム
-    private(set) var columns: [Browser] = []
+    private(set) var columns: [Browser] = [] { didSet { if columns.count != oldValue.count { columns.forEach { $0.pushConfig() } } } } // 更新の間隔は、列の数で変わる
     /// 最後に触った列
     private(set) var active: Browser
     /// 使い回す書き込み欄。閉じている間も持っておく

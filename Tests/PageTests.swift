@@ -641,6 +641,40 @@ struct PageTests {
         #expect(try await b.js("document.body.style.height = '5000px'; scrollTo(0, 300); return window.komado.canPull()") as? Bool == false)
     }
 
+    /// 窓が隠れて待ちが 1 秒刻みに延びても、時計で決めた長さで終わる。回数で数えていたときは 40 秒かかった
+    @Test func renewEndsByTheClock() async throws {
+        let b = SampleBrowser()
+        try await b.open("https://x.com/home", Sample.page([SamplePost()]))
+        let result = try await b.js("""
+        const real = setTimeout, from = performance.now();
+        window.setTimeout = (work, wait) => real(work, Math.max(wait, 1000));
+        const first = window.komado.renew(), second = await window.komado.renew(), ok = await first;
+        window.setTimeout = real;
+        return [ok, second, performance.now() - from < 6500];
+        """) as? [Bool]
+        // 一覧が消えないので失敗。重ねて頼まれた 2 つ目は、失敗と答えない
+        #expect(result == [false, true, true])
+    }
+
+    /// 取り直しの途中で別の画面へ移ったら、すぐやめる。移った先の位置を動かさず、失敗とも答えない（答えると、アプリが元の画面へ引き戻す）
+    @Test(arguments: ["/settings/about", "/home"])
+    func renewLetsTheUserLeave(at moment: String) async throws {
+        let b = SampleBrowser()
+        try await b.open("https://x.com/home", Sample.page((0..<30).map { _ in SamplePost() }))
+        let result = try await b.js("""
+        const list = document.querySelector('#list'), rows = [...list.children], from = performance.now();
+        addEventListener('popstate', () => {
+          if (location.pathname !== moment) return list.replaceChildren();
+          setTimeout(() => { history.pushState(null, '', '/sample_user_1'); list.replaceChildren(...rows.slice(5)); scrollTo(0, 500); }, 150);
+          if (moment === '/home') list.replaceChildren();
+        });
+        const ok = await window.komado.renew(), quick = performance.now() - from < 2000;
+        await new Promise(r => setTimeout(r, 900));
+        return [ok, quick, scrollY === 500, location.pathname === '/sample_user_1'];
+        """, ["moment": moment]) as? [Bool]
+        #expect(result == [true, true, true, true])
+    }
+
     @Test func renewKeepsThePlaceThenFlowsToNewPosts() async throws {
         let b = SampleBrowser()
         b.config["autoRefresh"] = true

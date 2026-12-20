@@ -64,6 +64,8 @@ final class SampleBrowser: NSObject, WKScriptMessageHandlerWithReply {
         window = NSWindow(contentRect: web.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         super.init()
         window.isReleasedWhenClosed = false
+        // 見えない窓では、WebKit が待ち時間を 1 秒刻みに間引く（50 ミリ秒の待ちが約 1 秒になる【実測：2026-12-20】）。遅い Mac で落ちる元なので、テストでは切る
+        web.configuration.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
         window.contentView = web
         let controller = web.configuration.userContentController
         controller.addScriptMessageHandler(self, contentWorld: world, name: "app")
