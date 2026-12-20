@@ -21,10 +21,13 @@ func isTrustedSender(isMainFrame: Bool, scheme: String, host: String, port: Int)
 func isComposing(_ path: String) -> Bool { path.hasPrefix("/compose/") || path.hasPrefix("/intent/") }
 
 enum PageKind: String { case home, list, search, notifications, post, profile, people, editor, lists, explore, chat, raw, login }
+/// X は /i/bookmarks を /i/history（「履歴」）に付け替える【確認済：2026-12-20】
+func isBookmarks(_ path: String) -> Bool { path == "/i/bookmarks" || path == "/i/history" || path.hasPrefix("/i/history/") }
 /// 左端の列から直接は開けない画面か（仕様 6.1）
 func needsBack(_ page: PageKind, path: String, own: String?) -> Bool {
     switch page {
-    case .post, .search, .people, .editor, .raw: true
+    case .people: !isBookmarks(path)
+    case .post, .search, .editor, .raw: true
     case .chat: path != "/i/chat"
     case .profile: own.map { path.lowercased() != $0.lowercased() && !path.lowercased().hasPrefix($0.lowercased() + "/") } ?? true
     case .home, .list, .notifications, .lists, .explore, .login: false
@@ -48,6 +51,8 @@ enum PageMessage: Equatable {
     case health([String: Health], missing: [String])
     case theme(dark: Bool)
     case viewing(Bool)
+    case unread(notices: Int, chats: Int)
+    case notices([NoticeKind])
     case stats(ads: Int, mutes: Int)
     case ruleError(id: String, reason: String)
 
@@ -100,6 +105,12 @@ enum PageMessage: Equatable {
         case "viewing":
             guard let on = body["on"] as? Bool else { return nil }
             self = .viewing(on)
+        case "unread":
+            guard let notices = body["notices"] as? Int, let chats = body["chats"] as? Int, notices >= 0, chats >= 0 else { return nil }
+            self = .unread(notices: notices, chats: chats)
+        case "notices":
+            guard let raw = body["kinds"] as? [String], raw.count <= 50, case let kinds = raw.compactMap(NoticeKind.init), kinds.count == raw.count else { return nil }
+            self = .notices(kinds)
         case "stats":
             guard let ads = body["ads"] as? Int, let mutes = body["mutes"] as? Int, ads >= 0, mutes >= 0 else { return nil }
             self = .stats(ads: ads, mutes: mutes)

@@ -12,6 +12,7 @@ struct SidebarItem {
         SidebarItem(title: "トレンド", icon: "chart.line.uptrend.xyaxis", target: .trends, pages: [.explore, .search]),
         SidebarItem(title: "プロフィール", icon: "person", target: .profile, pages: [.profile]),
         SidebarItem(title: "DM", icon: "envelope", target: .chat, pages: [.chat]),
+        SidebarItem(title: "ブックマーク", icon: "bookmark", target: .bookmarks, pages: [.people]),
     ]
 
     func isReady(_ browser: Browser) -> Bool {
@@ -247,6 +248,7 @@ private struct Sidebar: View {
         return switch item.target {
         case .trends: browser.column.kind == .trends
         case .search: browser.column.kind != .trends
+        case .bookmarks: isBookmarks(browser.path)
         default: true
         }
     }

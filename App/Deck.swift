@@ -3,7 +3,7 @@ import SwiftUI
 
 struct Column: Codable, Identifiable, Equatable {
     /// 最初に開く画面。左端の列の項目（Browser.Target）と、リスト 1 つ
-    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile, chat }
+    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile, chat, bookmarks }
     static let widths = 320.0...600.0
 
     var id = UUID()
@@ -22,6 +22,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .trends: "/explore/tabs/trending"
         case .profile: own ?? "/home"
         case .chat: "/i/chat"
+        case .bookmarks: "/i/bookmarks"
         case .lists: "/home" // 直接読み込むと X が止まる。開いてからたどる（仕様 6.3）
         }
     }
@@ -35,6 +36,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .search, .trends: page == .explore
         case .profile: page == .profile
         case .chat: page == .chat
+        case .bookmarks: page == .people
         }
     }
 
@@ -43,6 +45,7 @@ struct Column: Codable, Identifiable, Equatable {
         switch kind {
         case .search, .trends: path == "/explore" || path.hasPrefix("/explore/")
         case .notifications: path.hasPrefix("/notifications")
+        case .bookmarks: isBookmarks(path)
         case .lists: own.map { path == $0 + "/lists" } ?? false
         case .home, .list, .profile, .chat: path == self.path(own: own)
         }
@@ -97,6 +100,7 @@ final class Deck {
     @ObservationIgnored private var desk: Composer?
     @ObservationIgnored private var deskTimer: Task<Void, Never>?
     @ObservationIgnored private var isPrepared = false
+    @ObservationIgnored private var unread = Unread()
     @ObservationIgnored private var closed = false
 
     var isFull: Bool { columns.count >= settings.columnLimit }
@@ -130,6 +134,28 @@ final class Deck {
         settings.account.columns = all
     }
 
+    // MARK: 通知（仕様 6.16）
+
+    /// 未読の数が増えた。どの列にも同じ数が届くので、いちばん左のものだけを使う
+    func tell(notices: Int, chats: Int, from browser: Browser) {
+        guard browser === columns[0] else { return }
+        let new = unread.update(notices: notices, chats: chats)
+        if new.chats > 0 { post([NoticeKind](repeating: .chat, count: new.chats), opens: .chat) }
+        guard new.notices > 0, settings.notices != [.chat], !settings.notices.isEmpty else { return }
+        // 種類は、通知の列を取り直して見分ける。できなければ、数だけを知らせる
+        Task {
+            if await noticeColumn?.checkNotices() != true { NoticeCenter.shared.post("新しい通知 \(new.notices) 件", opens: .notifications, sounds: settings.noticeSound) }
+        }
+    }
+
+    /// 通知の列に、新しい行が出た
+    func tell(_ kinds: [NoticeKind], from browser: Browser) { if browser === noticeColumn { post(kinds, opens: .notifications) } }
+
+    private var noticeColumn: Browser? { settings.autoRefresh ? columns.first { $0.page == .notifications } : nil }
+    private func post(_ kinds: [NoticeKind], opens target: Browser.Target) {
+        if let text = noticeText(kinds, chosen: settings.notices) { NoticeCenter.shared.post(text, opens: target, sounds: settings.noticeSound) }
+    }
+
     // MARK: 列をいじる
 
     /// 拡大は窓いっぱいに出るので、残すと、後ろの列や書き込み欄にキーが届いてしまう
@@ -140,7 +166,7 @@ final class Deck {
     /// もう列にある画面は、左のドックに出さない
     func offers(_ target: Browser.Target) -> Bool { isSingle || !columns.contains { $0.column.matches(target) } }
 
-    /// 左のドックの項目と、⌘1〜⌘6
+    /// 左のドックの項目と、⌘1〜⌘8
     func go(_ target: Browser.Target) {
         closeViewer()
         let first = columns[0], kind = Column.Kind(rawValue: target.rawValue)!
@@ -490,6 +516,7 @@ private struct ColumnHeader: View {
         case .trends: "トレンド"
         case .profile: "プロフィール"
         case .chat: "DM"
+        case .bookmarks: "ブックマーク"
         }
     }
 

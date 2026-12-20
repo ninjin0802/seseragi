@@ -7,7 +7,7 @@ private let log = Logger(subsystem: "com.ninjin.komado", category: "page")
 
 @Observable
 final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
-    enum Target: String, CaseIterable { case home, notifications, lists, search, trends, profile, chat }
+    enum Target: String, CaseIterable { case home, notifications, lists, search, trends, profile, chat, bookmarks }
     enum Sort: String { case recent, popular }
 
     let settings: Settings
@@ -77,12 +77,16 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     @ObservationIgnored private let world = WKContentWorld.world(name: "komado")
     @ObservationIgnored private var restUntil = Date.distantPast
     @ObservationIgnored private var lastCrash = Date.distantPast
+    /// ページを丸ごと読み込んだ時刻と、通知の一覧を見に行った時刻
+    @ObservationIgnored private var loaded = Date.now
+    @ObservationIgnored private var checked = Date.distantPast
+    @ObservationIgnored private var isChecking = false
 
     /// ログインして、X の画面が動いている
     var isReady: Bool { page != .login && !settings.plainMode }
     var isBroken: Bool { health.values.contains(.broken) }
     /// 列の最初の画面にいるか。DM は、会話の中も同じ種類の画面
-    var isAtStart: Bool { column.isStart(page) && (page != .chat || path == "/i/chat") }
+    var isAtStart: Bool { column.isStart(page) && (page != .chat || path == "/i/chat") && (column.kind != .bookmarks || isBookmarks(path)) }
     var showsBack: Bool { canGoBack && (needsBack(page, path: path, own: ownPath) || deck?.isSingle == false && page != .login && !isAtStart) }
     var tabTitle: String {
         switch tab {
@@ -282,6 +286,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             if isBroken { log.error("broken markers \(names.joined(separator: ","), privacy: .public)") }
         case .theme(let dark): isDark = dark
         case .viewing(let on): view(on)
+        case .unread(let notices, let chats): deck?.tell(notices: notices, chats: chats, from: self)
+        case .notices(let kinds): deck?.tell(kinds, from: self)
         case .stats(let ads, let count): hidden = (ads, count)
         case .ruleError(let id, let reason): if reason == "slow" { mutes.stop(id) }
         }
@@ -327,7 +333,28 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard renewal.step == .idle, peekBox == nil, restUntil < .now else { return }
         // 省電力モードでは 2 分に 1 回まで
         if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
-        Task { await renew() }
+        Task { await renew(reloads: isStale) }
+    }
+
+    /// 長く開いたページは、X がためた分だけメモリが増える。3 時間たったら、だれも触っていない間に読み直す（仕様 6.4）
+    private var isStale: Bool {
+        guard loaded.timeIntervalSinceNow < -3 * 3600, isAtStart, composer == nil, !isViewing else { return false }
+        let touches: [CGEventType] = [.mouseMoved, .scrollWheel, .keyDown, .leftMouseDown]
+        return touches.allSatisfy { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 60 }
+    }
+
+    /// 未読が増えたので、種類を見分けるために通知の一覧を取り直す。窓が隠れていても行う。60 秒に 1 回まで（仕様 6.16）。下を読んでいるときなど、できなければ false
+    func checkNotices() async -> Bool {
+        if isChecking { return true }
+        isChecking = true
+        defer { isChecking = false }
+        let rest = 60 + checked.timeIntervalSinceNow
+        if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+        guard page == .notifications, renewal.step == .idle, peekBox == nil, !isViewing, composer == nil,
+              await call("return window.komado?.canPull()") as? Bool == true else { return false }
+        checked = .now
+        await renew()
+        return true
     }
 
     /// 引っ張って離した。利用者の操作なので、自動更新が休んでいても行う
@@ -338,7 +365,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     }
 
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
-    private func renew() async {
+    private func renew(reloads: Bool = false) async {
         guard renewal.begin() else { return }
         watch()
         var stamp = renewal.stamp
@@ -347,7 +374,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         cover = image
         stamp = renewal.stamp
         renewing = page == .lists ? nil : webView.url
-        advance(await call("return window.komado?.renew()") as? Bool == true ? .done : .failed, stamp)
+        // 失敗と同じ道で、写しを重ねたまま丸ごと読み直す
+        let isDone = reloads ? false : await call("return window.komado?.renew()") as? Bool == true
+        advance(isDone ? .done : .failed, stamp)
     }
 
     /// 取り直しを進め、その段階に要ることをする
@@ -393,6 +422,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .notifications: path = "/notifications"
         case .search: path = "/explore"
         case .chat: path = "/i/chat"
+        case .bookmarks: return visit("/i/bookmarks") // X のメニューの中にあり、リンクが出ていない
         case .trends: path = Column(kind: .trends).path(own: nil)
         case .profile: guard let own = ownPath else { return }; path = own
         case .lists:
@@ -496,6 +526,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loadError = nil
         stopped = false
+        loaded = .now
         sort = nil
         // 取り直しの途中で、利用者が読み直した
         if renewal.step != .reloading { advance(.stopped, renewal.stamp) }

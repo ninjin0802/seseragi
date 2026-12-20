@@ -423,10 +423,33 @@ function applyFrame() {
     if (name) send('listName', { listId: route.id, name });
   }
   sendTheme();
+  sift();
   const count = reason => [...seen.values()].filter(e => e.reason === reason).length;
   send('stats', { ads: count('ad'), mutes: count('mute') });
 }
 const isOn = tab => tab?.getAttribute('aria-selected') === 'true';
+
+// ---- macOS の通知（仕様 6.16） ----
+/** X が自分で調べている未読の数。読み上げ用の名前に入っている。開いてすぐは数が入っていないので、1 分待つ */
+function tally(wait = 60000) {
+  if (performance.now() < wait || !one('notifications')) return;
+  const count = name => +(one(name)?.getAttribute('aria-label')?.replace(/[,.\s]/g, '').match(/\d+/)?.[0] ?? 0);
+  send('unread', { notices: count('notifications'), chats: count('chat') });
+}
+/** 通知の一覧の上に増えた行の種類だけを送る。名前も文も番号も送らない */
+const met = new Set();
+function sift() {
+  if (location.pathname !== '/notifications') return;
+  const rows = [...document.querySelectorAll('li[data-key^="notification"]')];
+  if (rows[0]?.dataset.index !== '0') return; // 下を読んでいる
+  const old = rows.findIndex(e => met.has(e.dataset.key)), fresh = old < 0 ? [] : rows.slice(0, old).filter(e => !e.hasAttribute('data-app-hide'));
+  rows.forEach(e => met.add(e.dataset.key));
+  if (!fresh.length) return;
+  delete last.notices;
+  send('notices', { kinds: fresh.map(kindOf) });
+}
+/** いいねとフォローは先頭の絵で、返信とメンションは投稿そのものの形で見分ける */
+const kindOf = row => one('reply', row) ? 'reply' : { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' }[row.querySelector('svg[data-icon]')?.dataset.icon] ?? 'other';
 
 // ---- 健康診断（仕様 9.2） ----
 function checkHealth(final = false) {
@@ -856,7 +879,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { shut, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, tally, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
@@ -877,7 +900,7 @@ Promise.resolve(send('hello')).then(guard(reply => {
   addEventListener('webkitmouseforcewillbegin', onPress, true);
   addEventListener('webkitmouseforcedown', onDeepPress, true);
   setConfig(reply.config);
-  refresher = setInterval(guard(() => refresh()), 5000);
+  refresher = setInterval(guard(() => { tally(); refresh(); }), 5000);
   watcher.observe(document, { childList: true, subtree: true });
   themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   checkRoute();

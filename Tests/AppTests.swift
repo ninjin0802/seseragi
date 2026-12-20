@@ -59,10 +59,26 @@ struct AppTests {
                           ["type": "selfLinks", "profile": "/a/../b"], ["type": "selfLinks", "profile": "//evil.example"],
                           ["type": "listName", "listId": "1", "name": String(repeating: "a", count: 201)],
                           ["type": "home", "tab": "other", "names": ["a"], "index": 1], ["type": "home", "tab": "other", "names": [String](), "index": -2],
-                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "stats", "ads": -1, "mutes": 0],
+                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "unread", "notices": -1, "chats": 0], ["type": "notices", "kinds": ["evil"]], ["type": "stats", "ads": -1, "mutes": 0],
                           ["type": "health", "groups": ["ads": "evil"], "missing": [String]()]] as [Any] {
             #expect(PageMessage(body) == nil)
         }
+    }
+
+    /// 開く前からあった未読と、読んで減った分は知らせない
+    @Test func onlyNewUnreadIsCounted() {
+        var unread = Unread()
+        let steps = [(5, 1), (7, 1), (0, 0), (1, 2)].map { unread.update(notices: $0.0, chats: $0.1) }
+        #expect(steps.map(\.notices) == [0, 2, 0, 1] && steps.map(\.chats) == [0, 0, 0, 2])
+        #expect(noticeText([.repost, .reply, .repost, .like, .other], chosen: [.chat, .reply, .repost]) == "返信・メンション 1 件、リポスト 2 件")
+        #expect(noticeText([.like, .other], chosen: [.reply]) == nil)
+    }
+
+    @Test func bookmarksAreAStartPage() {
+        for path in ["/i/bookmarks", "/i/history", "/i/history/likes"] {
+            #expect(Column(kind: .bookmarks).starts(at: path, own: nil) && !needsBack(.people, path: path, own: nil))
+        }
+        #expect(needsBack(.people, path: "/sample_user_1/followers", own: nil) && !isBookmarks("/i/historyx"))
     }
 
     private func folder() throws -> URL {
