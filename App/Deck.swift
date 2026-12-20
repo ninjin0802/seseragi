@@ -3,7 +3,7 @@ import SwiftUI
 
 struct Column: Codable, Identifiable, Equatable {
     /// 最初に開く画面。左端の列の項目（Browser.Target）と、リスト 1 つ
-    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile }
+    enum Kind: String, Codable { case home, notifications, lists, list, search, trends, profile, chat }
     static let widths = 320.0...600.0
 
     var id = UUID()
@@ -21,6 +21,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .search: detail.flatMap { $0.hasPrefix("/search?") && URL(string: "https://x.com" + $0) != nil ? $0 : nil } ?? "/explore"
         case .trends: "/explore/tabs/trending"
         case .profile: own ?? "/home"
+        case .chat: "/i/chat"
         case .lists: "/home" // 直接読み込むと X が止まる。開いてからたどる（仕様 6.3）
         }
     }
@@ -33,6 +34,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .list: page == .list
         case .search, .trends: page == .explore
         case .profile: page == .profile
+        case .chat: page == .chat
         }
     }
 
@@ -42,7 +44,7 @@ struct Column: Codable, Identifiable, Equatable {
         case .search, .trends: path == "/explore" || path.hasPrefix("/explore/")
         case .notifications: path.hasPrefix("/notifications")
         case .lists: own.map { path == $0 + "/lists" } ?? false
-        case .home, .list, .profile: path == self.path(own: own)
+        case .home, .list, .profile, .chat: path == self.path(own: own)
         }
     }
 
@@ -290,7 +292,7 @@ struct DeckView: View {
                                 ColumnView(browser: browser)
                             }
                             .frame(width: widths[i], height: space.size.height)
-                            .background(Color(nsColor: .textBackgroundColor))
+                            .background(Paper())
                             .clipShape(.rect(cornerRadius: isHeld ? 14 : 0))
                             .overlay(alignment: .trailing) {
                                 if lift == nil, i < deck.columns.count - 1 || !fills { edge(i, scale: widths[i] / stored[i], fills: fills) }
@@ -430,7 +432,7 @@ private struct ColumnHeader: View {
         } else if browser.isReady, browser.page == .list {
             // Menu は押した瞬間に開き、見出しを引けなくなる。離したときに開く
             Button { NSHostingMenu(rootView: ListChoices(browser: browser, openSettings: openSettings)).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) } label: { chosen(browser.listTitle) }
-        } else if browser.page != .login, !browser.column.isStart(browser.page) {
+        } else if browser.page != .login, !browser.isAtStart {
             HStack(spacing: 5) {
                 Button(root) { browser.goToStart() }.foregroundStyle(.secondary).help("\(root)に戻る").fixedSize()
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -449,6 +451,7 @@ private struct ColumnHeader: View {
         case .search: "検索"
         case .trends: "トレンド"
         case .profile: "プロフィール"
+        case .chat: "DM"
         }
     }
 
@@ -468,6 +471,7 @@ private struct ColumnHeader: View {
         case .search: browser.word ?? (browser.column.kind == .trends ? "話題" : "検索")
         case .profile: browser.path.split(separator: "/").first.map { "@" + $0 } ?? "プロフィール"
         case .post: "ポスト"
+        case .chat: browser.path == "/i/chat" ? "DM" : "会話"
         case .people: Self.people[browser.path.split(separator: "/").last.map(String.init) ?? ""] ?? "アカウント"
         case .editor: "プロフィールを編集"
         case .login: "ログイン"

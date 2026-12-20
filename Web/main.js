@@ -2,7 +2,8 @@
 if (location.protocol !== 'https:' || location.hostname !== 'x.com' || location.port || window !== top) return;
 
 const root = document.documentElement, sheet = new CSSStyleSheet();
-const IDLE = new Set(['raw', 'login']);
+// 投稿の行がない画面。DM は dressChat だけが触る
+const IDLE = new Set(['raw', 'login', 'chat']);
 const MUTING = new Set(['home', 'list', 'search', 'notifications', 'post']);
 const RENEWING = new Set(['home', 'list', 'notifications']);
 const WITH_POSTS = new Set(['home', 'list', 'search', 'post', 'profile']);
@@ -22,6 +23,7 @@ const onMuteError = (id, reason) => { delete last.ruleError; send('ruleError', {
 function clearMarks() {
   root.removeAttribute('data-app-on');
   root.removeAttribute('data-app-dark');
+  root.removeAttribute('data-app-dressed');
   root.removeAttribute('data-app-veil');
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
@@ -45,10 +47,37 @@ function checkRoute() {
   clearMarks();
   for (const type of ['listName', 'health', 'stats']) delete last[type]; // アプリは画面が変わると忘れるので、同じ内容でも送り直す
   send('route', route.page === 'list' ? { page: 'list', listId: route.id } : { page: route.page });
+  if (route.page === 'chat') { root.setAttribute('data-app-on', 'chat'); chatFrom = performance.now(); dressChat(); }
   if (IDLE.has(route.page)) return true;
   root.setAttribute('data-app-on', route.page);
   timers = [setTimeout(guard(checkHealth), 3000), setTimeout(guard(() => checkHealth(true)), 15000)];
   return true;
+}
+
+// ---- DM（仕様 6.15） ----
+const chatSheet = new CSSStyleSheet();
+let chatFrom = 0, chatTimer;
+const chatWatch = new MutationObserver(() => guard(dressChat)());
+/** 見た目を足し、自分と相手の行を分ける。文は読まない。影の木ができる知らせは来ないので、出るまで見に行く */
+function dressChat() {
+  clearTimeout(chatTimer);
+  if (route.page !== 'chat') return chatWatch.disconnect();
+  hideNav();
+  sendTheme();
+  const chat = chatRootOf(), late = performance.now() - chatFrom > 10000;
+  root.toggleAttribute('data-app-dressed', !!chat || late);
+  if (!chat) {
+    if (late) send('health', { groups: { chat: 'broken' }, missing: ['chat'] });
+    chatTimer = setTimeout(guard(dressChat), late ? 1000 : 60);
+    return;
+  }
+  send('health', { groups: { chat: 'ok' }, missing: [] });
+  if (!chat.adoptedStyleSheets.includes(chatSheet)) {
+    chat.adoptedStyleSheets = [...chat.adoptedStyleSheets, chatSheet];
+    chatWatch.disconnect();
+    chatWatch.observe(chat, { childList: true, subtree: true });
+  }
+  for (const row of chatRowsOf(chat)) row.setAttribute('data-app-side', getComputedStyle(row).justifyContent === 'flex-end' ? 'own' : 'other');
 }
 
 // ---- 1行ずつ ----
@@ -356,6 +385,15 @@ const hideNav = () => {
   else one('sideNav')?.toggleAttribute('data-app-gone', isKnown);
 };
 
+/** 明るさは X の色（body に直接書かれている）で決め、塗るのは macOS の標準色 */
+const sendTheme = () => {
+  const dark = isDark();
+  // 起動中の X は、設定と違う色を一瞬だけ出す
+  if (dark === null || !one('column')) return;
+  root.toggleAttribute('data-app-dark', dark);
+  send('theme', { dark });
+};
+
 function applyFrame() {
   clearTimeout(pending);
   pending = null;
@@ -373,13 +411,7 @@ function applyFrame() {
     const name = one('listName')?.textContent.trim().slice(0, 200);
     if (name) send('listName', { listId: route.id, name });
   }
-  // 明るさは X の色（body に直接書かれている）で決め、塗るのは macOS の標準色
-  const dark = isDark();
-  // 起動中の X は、設定と違う色を一瞬だけ出す
-  if (dark !== null && one('column')) {
-    root.toggleAttribute('data-app-dark', dark);
-    send('theme', { dark });
-  }
+  sendTheme();
   const count = reason => [...seen.values()].filter(e => e.reason === reason).length;
   send('stats', { ads: count('ad'), mutes: count('mute') });
 }
@@ -426,6 +458,7 @@ const guard = work => (...args) => {
 const watcher = new MutationObserver(guard(records => {
   const moved = checkRoute();
   if (route.page === 'raw') hideNav();
+  if (route.page === 'chat') dressChat();
   if (IDLE.has(route.page)) return;
   // 読み込みが遅くて「壊れた」としただけなら、投稿が並んだ時点で元に戻す
   const healed = broken.has('timeline') && one('row') && one('post');
@@ -547,10 +580,19 @@ const onKey = event => {
   if (event.key === 'Escape' && !one('dialog')) document.activeElement?.closest('[data-app-post]') && document.activeElement.blur();
 };
 
+/** 背景（仕様 6.14）。色は外枠が決めたものを使う */
+const paints = new CSSStyleSheet();
+const paint = () => {
+  const [light, night] = config.paper ?? [];
+  paints.replaceSync(light ? `[data-app-on] { --app-light: ${light}; --app-night: ${night} }` : '');
+  root.toggleAttribute('data-app-wall', !!config.wall);
+};
+
 function setConfig(next) {
   config = next;
   version++;
   mutes = compileMutes(config.mutes, onMuteError);
+  paint();
   if (IDLE.has(route.page) || !route.page || broken.has('timeline')) return true;
   all('row').forEach(applyRow);
   applyChrome();
@@ -668,7 +710,11 @@ function disable() {
   removeEventListener('webkitmouseforcedown', onDeepPress, true);
   removeEventListener('scroll', onScroll, true);
   removeEventListener('mousemove', onStir, true);
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet);
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet && s !== paints);
+  clearTimeout(chatTimer);
+  chatWatch.disconnect();
+  const chat = chatRootOf();
+  if (chat) chat.adoptedStyleSheets = chat.adoptedStyleSheets.filter(s => s !== chatSheet);
   clearMarks();
   return true;
 }
@@ -726,7 +772,7 @@ function navigate(target) {
     return true;
   }
   if (isNew() && target === 'profile') return !!config.ownName && open('/' + config.ownName);
-  const link = { home: 'home', notifications: 'notifications', search: 'search', profile: 'selfProfile' }[target];
+  const link = { home: 'home', notifications: 'notifications', search: 'search', chat: 'chat', profile: 'selfProfile' }[target];
   const element = link && one(link);
   if (!element) return false;
   element.click();
@@ -780,7 +826,8 @@ window.komado = { setConfig: guard(setConfig), navigate, open, canPull, hold: on
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  chatSheet.replaceSync(reply.chat);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet, paints];
   addEventListener('mousedown', onDown, true);
   addEventListener('click', onClick, true);
   addEventListener('contextmenu', onMenu, true);

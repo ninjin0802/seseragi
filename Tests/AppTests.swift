@@ -123,6 +123,8 @@ struct AppTests {
         #expect(Column(kind: .trends).starts(at: "/explore/tabs/news", own: nil) && !Column(kind: .trends).starts(at: "/search", own: nil))
         #expect(Column(kind: .profile).starts(at: "/me", own: "/me") && !Column(kind: .profile).starts(at: "/me/status/1", own: "/me") && !Column(kind: .lists).starts(at: "/me", own: "/me"))
         #expect(Column(kind: .trends).path(own: nil) == "/explore/tabs/trending" && Browser.Target.allCases.allSatisfy { Column.Kind(rawValue: $0.rawValue) != nil })
+        #expect(Column(kind: .chat).path(own: nil) == "/i/chat" && Column(kind: .chat).starts(at: "/i/chat", own: nil) && !Column(kind: .chat).starts(at: "/i/chat/1-2", own: nil))
+        #expect(needsBack(.chat, path: "/i/chat/1-2", own: nil) && !needsBack(.chat, path: "/i/chat", own: nil))
         #expect(Column(kind: .profile).path(own: "/sample_user_1") == "/sample_user_1" && Column(kind: .profile).path(own: nil) == "/home")
         #expect(Column.fit([300, 600], in: 1800) == [600, 1200] && Column.fit([300, 600], in: 500) == [300, 600])
     }
@@ -238,14 +240,14 @@ struct AppTests {
 
     /// 仕様 1.3・4.2・12.4：書いてはいけないもの
     @Test func webFilesKeepTheRules() {
-        let files = [("markers", "js"), ("mute", "js"), ("modern", "js"), ("main", "js"), ("compose", "js"), ("style", "css"), ("compose", "css"), ("peek", "js"), ("peek", "css")].map { ($0.0, webFile($0.0, $0.1)) }
+        let files = [("markers", "js"), ("mute", "js"), ("modern", "js"), ("main", "js"), ("compose", "js"), ("style", "css"), ("chat", "css"), ("compose", "css"), ("peek", "js"), ("peek", "css")].map { ($0.0, webFile($0.0, $0.1)) }
         for (name, text) in files {
             for word in ["fetch(", "XMLHttpRequest", "WebSocket", "document.cookie", "localStorage", "__react", "console.", "innerHTML", "http://", "scrollBy"] {
                 #expect(!text.contains(word), "\(name) に \(word)")
             }
             // 位置を動かすのは main.js の place だけ
             #expect(text.components(separatedBy: "scrollTo").count == (name == "main" ? 2 : 1))
-            if name != "markers" { #expect(!text.contains("data-testid"), "\(name) に X のセレクター") }
+            if name != "markers" && name != "chat" { #expect(!text.contains("data-testid"), "\(name) に X のセレクター") }
             // 新しい版だけの作りは modern.js にも書く
             if name != "markers" && name != "modern" { #expect(!text.contains("[role="), "\(name) に X のセレクター") }
         }

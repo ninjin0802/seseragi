@@ -1,11 +1,14 @@
 /* main.js が付けた印（data-app-*）だけを使う。行の position・transform・top には触らない（仕様 7.2） */
 [data-app-on] {
-  color-scheme: light;
+  color-scheme: light; --app-paper: var(--app-light, Canvas); --app-bar: var(--app-paper); --app-frost: none;
   --app-line: color-mix(in srgb, CanvasText 11%, transparent);
   --app-sub: color-mix(in srgb, CanvasText 55%, transparent);
 }
-[data-app-on][data-app-dark] { color-scheme: dark }
-[data-app-on] body { background-color: Canvas !important }
+[data-app-on][data-app-dark] { color-scheme: dark; --app-paper: var(--app-night, Canvas) }
+[data-app-on] body { background-color: var(--app-paper) !important }
+/* 写真の背景。写真は外枠が後ろに敷き、ページは透かすだけ（仕様 6.14） */
+[data-app-on][data-app-wall] { --app-bar: color-mix(in srgb, Canvas 70%, transparent); --app-frost: blur(28px) saturate(1.6) }
+[data-app-on][data-app-wall], [data-app-on][data-app-wall] body { background: transparent !important }
 
 [data-app-on] [data-app-hide] > * { display: none !important }
 [data-app-on] [data-app-hide] { min-height: 1px }
@@ -19,13 +22,19 @@
   content: "探したい言葉を入れてください"; position: fixed; inset: 45% 0 auto; text-align: center; font: 13px/20px system-ui; color: var(--app-sub); pointer-events: none;
 }
 
+/* DM は、見た目を足すまで X の元の画面を見せない */
+[data-app-on="chat"]:not([data-app-dressed]) main { visibility: hidden }
+
 [data-app-on] [data-app-quiet] { opacity: 0 !important }
 
 /* 一覧のまわり */
 [data-app-on] [data-app-column] { border-color: transparent !important; background-color: transparent !important; transition: opacity .2s ease-in-out }
 [data-app-veil] [data-app-column] { opacity: 0 }
 /* 検索欄の箱は X が別の色で塗っているので、帯の色に揃える */
-[data-app-on] [data-app-bar] { background-color: Canvas !important; backdrop-filter: none !important }
+[data-app-on] :is([data-app-bar], [data-app-stick]) { background-color: var(--app-bar) !important; backdrop-filter: var(--app-frost) !important }
+[data-app-on] :is([data-app-bar], [data-app-stick]) :is([data-app-bar], [data-app-stick], [data-app-strip]) { background-color: transparent !important; backdrop-filter: none !important }
+/* 新しい版は、帯の色を疑似要素で塗る */
+[data-app-on] :is([data-app-bar], [data-app-stick])::before { background-color: transparent !important }
 [data-app-on] [data-app-bar] :has(input) { background-color: transparent !important }
 
 /* X のタブ。中の空の箱が青い下線 */
@@ -47,7 +56,7 @@
 [data-app-on] [data-app-tab][aria-selected="true"] * { font-weight: 600 !important; color: CanvasText !important }
 [data-app-on] [data-app-tab]:focus-visible { outline: 2px solid color-mix(in srgb, CanvasText 35%, transparent) !important; outline-offset: -2px }
 [data-app-on] :has(> [data-app-arrow]) { top: 0 !important; bottom: 0 !important; height: auto !important; margin: 0 5px !important; justify-content: center }
-[data-app-on] [data-app-arrow] { width: 22px !important; min-width: 0 !important; height: 22px !important; min-height: 0 !important; padding: 0 !important; background: Canvas !important; border-color: var(--app-line) !important }
+[data-app-on] [data-app-arrow] { width: 22px !important; min-width: 0 !important; height: 22px !important; min-height: 0 !important; padding: 0 !important; background: var(--app-paper) !important; border-color: var(--app-line) !important }
 [data-app-on] [data-app-arrow] svg { width: 12px !important; height: 12px !important; color: var(--app-sub) !important }
 
 /* 検索欄 */
@@ -353,7 +362,7 @@
 [data-app-now][data-app-on] [data-app-deed]:has(svg) { width: 28px !important; padding: 0 7px !important }
 [data-app-now][data-app-on] [data-app-deed] { background: color-mix(in srgb, Canvas 82%, transparent) !important; backdrop-filter: blur(16px) saturate(1.8) }
 [data-app-now][data-app-on] [data-app-deed] * { font-size: 12px !important; font-weight: 600 !important }
-[data-app-now][data-app-on] [data-app-face3] { left: 20px !important; top: -22px !important; width: 68px !important; height: 68px !important; min-width: 0 !important; min-height: 0 !important; border-radius: 18px !important; overflow: hidden; background: Canvas !important; padding: 3px !important; box-sizing: border-box }
+[data-app-now][data-app-on] [data-app-face3] { left: 20px !important; top: -22px !important; width: 68px !important; height: 68px !important; min-width: 0 !important; min-height: 0 !important; border-radius: 18px !important; overflow: hidden; background: var(--app-paper) !important; padding: 3px !important; box-sizing: border-box }
 [data-app-now][data-app-on] [data-app-face3] :is(div, img) { width: 100% !important; height: 100% !important; border-radius: 15px !important; clip-path: none !important }
 [data-app-now][data-app-on] [data-app-names] { margin: 6px 0 0 86px !important; min-height: 42px; align-items: flex-start !important; justify-content: center !important; text-align: left }
 [data-app-now][data-app-on] [data-app-names] :is(h1, h1 *) { font-size: 17px !important; line-height: 22px !important; font-weight: 700 !important }

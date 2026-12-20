@@ -32,6 +32,7 @@ private struct GeneralTab: View {
                 Text("ダーク").tag(Look.dark)
             }
             .pickerStyle(.segmented)
+            BackdropRow(settings: settings)
             LabeledContent("文字の大きさ") {
                 Slider(value: $settings.pageZoom, in: Settings.zoomRange, step: 0.1)
                 Text(settings.pageZoom, format: .percent.precision(.fractionLength(0))).monospacedDigit()
@@ -126,7 +127,7 @@ private struct AccountsTab: View {
 
 struct HealthView: View {
     let browser: Browser
-    private static let names = [("timeline", "タイムライン"), ("text", "本文とミュート"), ("actions", "投稿のボタン"), ("ads", "広告を隠す"), ("nav", "自分の画面"), ("homeTabs", "ホームの切り替え")]
+    private static let names = [("timeline", "タイムライン"), ("text", "本文とミュート"), ("actions", "投稿のボタン"), ("ads", "広告を隠す"), ("nav", "自分の画面"), ("homeTabs", "ホームの切り替え"), ("chat", "DM")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

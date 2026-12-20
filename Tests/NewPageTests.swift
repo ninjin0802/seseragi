@@ -16,6 +16,39 @@ struct NewPageTests {
 
     // MARK: 見分けと、外枠
 
+    /// DM（仕様 6.15）。影の木に見た目を足し、自分と相手を分ける。文は外へ出さず、X の部品も押さない
+    @Test func chatIsDressedWithoutReadingIt() async throws {
+        let b = try await ready("/i/chat/1-2", New.chat)
+        let find = "const chat = document.querySelector('#host').shadowRoot; "
+        for _ in 0..<60 where try await b.js(find + "return !!chat.querySelector('[data-app-side]')") as? Bool != true { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(b.messages.contains(.route(.chat, listID: nil)) && b.messages.contains(.health(["chat": .ok], missing: [])))
+        #expect(try await b.js(find + "return [...chat.querySelectorAll('[data-dm-message-row]')].map(e => e.dataset.appSide).join()") as? String == "other,own")
+        #expect(try await b.js(find + "return getComputedStyle(document.querySelector('main')).visibility + getComputedStyle(chat.querySelector('#voice')).display + getComputedStyle(chat.querySelector('#call')).display + getComputedStyle(chat.querySelector('#send')).display") as? String == "visiblenonenoneblock")
+        // 後から届いた行も分ける
+        _ = try await b.js(find + "chat.querySelector('#rows').insertAdjacentHTML('beforeend', '<div data-dm-message-row style=\"display:flex;justify-content:flex-end\">架空の文</div>')")
+        for _ in 0..<60 where try await b.js(find + "return !!chat.querySelector('#rows > :last-child[data-app-side]')") as? Bool != true { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.js(find + "return chat.querySelector('#rows').lastElementChild.dataset.appSide") as? String == "own")
+        // DM の欄で打った n や r は、投稿の近道にならない
+        let before = b.messages.count
+        _ = try await b.js(find + "for (const key of ['n', 'r']) chat.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))")
+        #expect(!b.messages.dropFirst(before).contains { if case .compose = $0 { true } else { false } })
+        #expect(!String(describing: b.messages).contains("架空の文"))
+        #expect(try await b.js(find + "return chat.querySelector('#send').dataset.clicked ?? 'no'") as? String == "no")
+        // 止めたら、足した見た目も外れる
+        _ = try await b.js("return window.komado.disable()")
+        #expect(try await b.js(find + "return chat.adoptedStyleSheets.length") as? Int == 0)
+    }
+
+    /// 背景の色と、写真のために透かすこと
+    @Test func pageTakesTheBackdrop() async throws {
+        let rows = New.page([New.tweet(0)], theme: "light"), ask = "return getComputedStyle(document.body).backgroundColor"
+        #expect(try await ready("/home", rows).js(ask) as? String == "rgb(255, 255, 255)")
+        #expect(try await ready("/home", rows, ["paper": ["rgb(230 240 250)", "rgb(20 30 40)"]]).js(ask) as? String == "rgb(230, 240, 250)")
+        let b = try await ready("/home", rows, ["wall": true])
+        #expect(try await b.js(ask) as? String == "rgba(0, 0, 0, 0)")
+        #expect(try await b.js("return getComputedStyle(document.documentElement).backgroundColor") as? String == "rgba(0, 0, 0, 0)")
+    }
+
     @Test func homeTellsTheAppWhatItShows() async throws {
         let b = try await ready("/home", New.page([New.tweet(0), New.ad(1)]))
         #expect(b.refused == 0)
@@ -63,7 +96,7 @@ struct NewPageTests {
         #expect(try await b.count("[data-tab-underline][data-app-ghost]") == 1)
     }
 
-    @Test(arguments: ["/settings/account", "/i/chat", "/login", "/i/flow/login"])
+    @Test(arguments: ["/settings/account", "/i/grok", "/login", "/i/flow/login"])
     func leavesOtherPagesAlone(path: String) async throws {
         let b = try await ready(path, New.page([New.tweet(0), New.ad(1)]))
         #expect(try await b.count("[data-app-on], [data-app-post], [data-app-hide]") == 0)

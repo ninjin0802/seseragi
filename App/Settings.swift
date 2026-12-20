@@ -13,6 +13,9 @@ final class Settings {
     @ObservationIgnored var changed: () -> Void = {}
 
     var appearance: Look { didSet { store.set(appearance.rawValue, forKey: "appearance"); changed() } }
+    var backdrop: Backdrop { didSet { store.set(backdrop.rawValue, forKey: "backdrop"); changed() } }
+    var backdropDepth: Double { didSet { store.set(backdropDepth, forKey: "backdropDepth"); changed() } }
+    private(set) var photo: Photo?
     var pageZoom: Double { didSet { store.set(pageZoom, forKey: "pageZoom"); changed() } }
     var hideAds: Bool { didSet { store.set(hideAds, forKey: "hideAds"); changed() } }
     var hideSuggestions: Bool { didSet { store.set(hideSuggestions, forKey: "hideSuggestions"); changed() } }
@@ -37,6 +40,12 @@ final class Settings {
     init(store: UserDefaults = .standard) {
         self.store = store
         appearance = store.string(forKey: "appearance").flatMap(Look.init) ?? .system
+        let chosen = store.string(forKey: "backdrop").flatMap(Backdrop.init) ?? .standard
+        let photo = chosen == .photo ? Photo() : nil
+        self.photo = photo
+        backdrop = chosen == .photo && photo == nil ? .standard : chosen
+        let depth = store.object(forKey: "backdropDepth") as? Double ?? 0.6
+        backdropDepth = (0.1...1).contains(depth) ? depth : 0.6
         let zoom = store.object(forKey: "pageZoom") as? Double ?? 1
         pageZoom = Self.zoomRange.contains(zoom) ? zoom : 1
         hideAds = store.object(forKey: "hideAds") as? Bool ?? true
@@ -63,6 +72,16 @@ final class Settings {
     }
 
     static func isName(_ text: String) -> Bool { text.wholeMatch(of: /[A-Za-z0-9_]{1,15}/) != nil }
+
+    /// 写真を写して、背景にする。開けなければ false
+    func setPhoto(from original: URL, to url: URL = Photo.url) async -> Bool {
+        let isOpen = original.startAccessingSecurityScopedResource()
+        defer { if isOpen { original.stopAccessingSecurityScopedResource() } }
+        guard (try? await Task.detached { try Photo.save(original, to: url) }.value) != nil, let new = Photo(url: url) else { return false }
+        photo = new
+        backdrop = .photo
+        return true
+    }
 
     func zoom(by step: Double) {
         let next = ((pageZoom + step) * 10).rounded() / 10

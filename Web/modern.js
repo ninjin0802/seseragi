@@ -152,6 +152,7 @@ function applyNewChrome() {
   if (page === 'profile') applyNewProfile();
   if (hat?.querySelector(CONTENT)) { gone(hat, false); hat = null; }
   const field = one('searchField'), bars = [...document.querySelectorAll('main [data-top-chrome]')];
+  bars.forEach(e => mark(e, 'bar'));
   if (page === 'home' && !broken.has('homeTabs') || page === 'post') bars.forEach(e => gone(e));
   // 「戻る」かアイコンのある、いちばん上の段。検索欄があれば残す
   const button = one('back') ?? one('selfFace')?.closest('button');

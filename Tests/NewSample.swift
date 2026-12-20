@@ -9,6 +9,16 @@ enum New {
     static func face(_ user: Int) -> String {
         "<div data-anchor-to-hovered-child style='position:relative;z-index:1'><div><a tabindex=-1 href='/sample_user_\(user)'><img style='width:40px;height:40px'></a></div></div>"
     }
+    /// DM。X は影の木の中に組む
+    static let chat = """
+        <!doctype html><html data-theme=light><body><div data-app-frame><main><div id=host></div></main></div><script>
+        const chat = document.querySelector('#host').attachShadow({ mode: 'open' });
+        chat.innerHTML = `<div data-xchat-root><section data-testid=dm-conversation-panel><span data-header-surface id=call><button><svg data-icon=icon-phone-stroke></svg></button></span>
+        <div id=rows><div data-dm-message-row style="display:flex;justify-content:flex-start"><span data-message-text>架空の文</span></div><div data-dm-message-row style="display:flex;justify-content:flex-end"><span data-message-text>架空の文</span></div></div>
+        <textarea data-testid=dm-composer-textarea></textarea><button id=voice data-testid=dm-composer-voice-button></button><button id=send style="display:block"></button></section></div>`;
+        chat.querySelector('#send').addEventListener('click', e => e.target.dataset.clicked = 'yes');
+        </script></body></html>
+        """
     /// 一覧の中の投稿
     static func post(_ i: Int, _ text: String = "作り物の文", user: Int = 1, social: Bool = false, quote: String = "", media: String = "", head: String = "") -> String {
         let link = "/sample_user_\(user)/status/\(id(i))"
