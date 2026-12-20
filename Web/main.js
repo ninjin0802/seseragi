@@ -25,7 +25,6 @@ function clearMarks() {
   root.removeAttribute('data-app-dark');
   root.removeAttribute('data-app-dressed');
   root.removeAttribute('data-app-bare');
-  root.removeAttribute('data-app-veil');
   narrow();
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
@@ -680,15 +679,8 @@ let glide = null;
 const isFar = () => scrollY > innerHeight * 1.5, approach = () => place(innerHeight * .6);
 function rise() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { place(0); return true; }
-  if (!isFar()) return flow();
-  // 遠いと X の行作りが追いつかず、途中が白くなる。隠して近くへ移してから流す
-  const me = glide = {};
-  root.toggleAttribute('data-app-veil', true);
-  setTimeout(guard(() => {
-    if (glide === me) approach();
-    setTimeout(guard(() => { root.removeAttribute('data-app-veil'); if (glide === me) flow(); }), 200);
-  }), 220);
-  return true;
+  if (isFar()) approach(); // 遠いと X の行作りが追いつかず、途中が白くなる
+  return flow();
 }
 function flow() {
   const me = glide = {}, length = Math.min(1800, 900 + scrollY / 4), rest = t => (1 + 9 * t) * Math.exp(-9 * t) * (1 - t ** 8);
@@ -732,8 +724,9 @@ async function settle(mark, stays) {
 
 /** 利用者が使っている途中か：重なった画面、10 秒以内の操作、選んだ文字、音の出ている動画 */
 const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || [...document.querySelectorAll('video')].some(v => !v.paused && !v.muted);
-/** 手が止まっている。片づけ（仕様 6.17）で 0.1 秒ほど止まっても気づかない */
-const isResting = () => !isBusyHere() && !glide && performance.now() - driven >= 3000;
+/** ms の間、だれもこの列を触っていない（仕様 6.17） */
+const isResting = ms => !isBusyHere() && !glide && performance.now() - Math.max(driven, touched, stirred) >= ms;
+const isPlaying = () => [...document.querySelectorAll('video')].some(v => !v.paused);
 const isFree = () => canPull() && !isBusyHere() && !glide && following;
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
 function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒ごとに見るので、わずかな遅れで次の回へずれないようにする
@@ -742,13 +735,19 @@ function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒�
   if (!config.autoRefresh || !RENEWING.has(route.page) || document.hidden || isBusyHere()) return false;
   // 下を読んでいる。手を止めて 1 分たつまでは、何も動かさない
   if (glide) return false;
-  if (!following) return !config.writing && now - Math.max(driven, touched, stirred) >= 60000 && rise();
-  const button = newPosts();
+  const isAway = !following, button = newPosts();
+  if (isAway && (config.writing || now - Math.max(driven, touched, stirred) < 60000)) return false;
   // 少しだけずれて止まることもある。同じ所から動かなければ、更新のほうを続ける
-  if (!button && !config.writing && scrollY > 2 && scrollY !== stuck) { stuck = scrollY; return rise(); }
-  if (button) { button.click(); soon(400); }
-  else if (now - refreshed < wait) return false;
-  else { delete last.refresh; send('refresh'); }
+  const isLow = isAway || !button && !config.writing && scrollY > 2 && scrollY !== stuck;
+  if (isLow) {
+    stuck = scrollY;
+    // 遠くからは、アプリが写しを重ねて取り直し、上の近くから流す。隠して移すと、まっ白に見える
+    if (!isFar()) return rise();
+  }
+  if (!isLow && !button && now - refreshed < wait) return false;
+  // 新着の行を押すのも、アプリが写しを重ねてから。X が一覧を差し替える間、まっ白になる
+  delete last.refresh;
+  send('refresh');
   refreshed = now;
   return true;
 }
@@ -803,16 +802,34 @@ function open(path) {
 /** 引っ張って更新してよいか */
 const canPull = () => scrollY <= 20 && !turning && !IDLE.has(route.page) && !one('dialog') && !one('menu');
 
-/** 一覧を取り直す（仕様 6.4）。X は、しばらくして別の画面から戻ると、新しい投稿を取りに行く */
+/** 見えている画像と動画が描けるまで待つ。写しを外したあとに明るさが飛ばないように。1.2 秒たつか、利用者が触ったらやめる */
+async function drawn(stays) {
+  const from = performance.now(), isNear = e => { const r = e.getBoundingClientRect(); return r.height && r.bottom > 0 && r.top < innerHeight; };
+  const isDone = () => [...one('column')?.querySelectorAll('img, video') ?? []].filter(isNear).every(e => e.tagName === 'VIDEO' ? e.readyState > 1 || !e.currentSrc : e.complete);
+  while (stays() && !isDone() && performance.now() - from < 1200 && Math.max(wheeled, touched) < from) await pause(50);
+  await pause(60);
+}
+
+/** 一覧を取り直す（仕様 6.4）。もう届いていれば、X の新着の行を押すだけ。なければ画面を切り替える。X は、しばらくして別の画面から戻ると、新しい投稿を取りに行く */
 async function renew() {
   // 新しい版の設定は一覧の上に重なるだけなので、何もない画面を通る。どちらも通信は起きない
   const here = location.pathname + location.search, away = isNew() ? '/i/blank' : '/settings/about', mark = anchor();
   if (turning) return true; // もう取り直している。失敗と答えると、アプリが丸ごと読み直す
   if (!one('column')) return false;
-  const from = location.pathname, stays = () => location.pathname === from;
+  const from = location.pathname, stays = () => location.pathname === from, button = newPosts();
   turning = true;
   glide = null;
   try {
+    if (button) {
+      button.click();
+      await until(() => !stays() || newPosts() !== button);
+      if (!stays()) return true;
+      await settle(mark, stays); // X がいちばん上へ飛ばしても、見えていた投稿に戻してから流す
+      following = true;
+      await drawn(stays);
+      soon(350);
+      return true;
+    }
     visit(away, true);
     const left = await until(() => location.pathname !== away || !one('row'));
     if (location.pathname !== away) return true; // その間に利用者が別の画面へ移った
@@ -824,6 +841,7 @@ async function renew() {
     await settle(mark, stays);
     if (!stays()) return true;
     following = true;
+    await drawn(stays);
     soon(350); // アプリが写しを外してから
     return true;
   } finally { turning = false; }
@@ -892,7 +910,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { shut, tally, sift: guard(sift), callers, isResting, isFree, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, tally, sift: guard(sift), callers, isResting, isPlaying, isFree, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);

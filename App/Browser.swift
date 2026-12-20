@@ -300,6 +300,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         peek = nil
         peekBox = nil
         webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         controller.removeAllScriptMessageHandlers()
@@ -355,10 +357,17 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 
     /// WebKit がため込んだ分を手放させる（仕様 6.17）。したら true
     func tidy() async -> Bool {
-        guard max(tidied, loaded).timeIntervalSinceNow < -60, page != .login, !isStarting, renewal.step == .idle, !isViewing, composer == nil, peekBox == nil,
-              await call("return window.komado?.isResting()") as? Bool == true else { return false }
+        guard max(tidied, loaded).timeIntervalSinceNow < -180, page != .login, cover == nil, !isStarting, renewal.step == .idle, !isViewing, composer == nil, peekBox == nil,
+              await call("return window.komado?.isResting(10000) && !window.komado.isPlaying()") as? Bool == true,
+              let image = try? await webView.takeSnapshot(configuration: nil), renewal.step == .idle, !isViewing else { return false }
         tidied = .now
-        return webView.releaseSpare()
+        // 片づけた直後の 1 コマは、ページがまっ白になる。写しの下で行う
+        cover = image
+        try? await Task.sleep(for: .milliseconds(150))
+        let isDone = webView.releaseSpare()
+        try? await Task.sleep(for: .milliseconds(500))
+        if renewal.step == .idle { cover = nil }
+        return isDone
     }
 
     /// 通知の一覧を取り直し、増えた行の種類を知らせる。窓が隠れていても行う（仕様 6.16）。使っている途中など、見分けられなければ false
@@ -389,6 +398,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         cover = image
         stamp = renewal.stamp
         renewing = page == .lists ? nil : webView.url
+        // 写しが画面に出る前にページが動くと、まっ白な画面が見える
+        try? await Task.sleep(for: .milliseconds(120))
+        guard renewal.stamp == stamp else { return false }
         // 失敗と同じ道で、写しを重ねたまま丸ごと読み直す
         let isDone = reloads ? false : await call("return window.komado?.renew()") as? Bool == true
         return advance(isDone ? .done : .failed, stamp) && isDone
@@ -583,11 +595,12 @@ extension WKWebView {
     private static let rest = Selector(("_processWillSuspendForTesting:")), wake = Selector(("_processDidResumeForTesting"))
     static var canReleaseSpare: Bool { instancesRespond(to: rest) && instancesRespond(to: wake) }
 
-    /// 休ませる前の片づけ（使っていないメモリ、展開した画像、組み立てたスクリプトを捨てる）だけをさせて、すぐ起こす。自分のページだけに効く。公開の方法がないので、使えない版では何もしない
+    /// 休ませる前の片づけ（使っていないメモリ、展開した画像、組み立てたスクリプトを捨てる）だけをさせて、すぐ起こす。1 コマだけ白くなるので、写しの下で呼ぶ。自分のページだけに効く。公開の方法がないので、使えない版では何もしない
     func releaseSpare() -> Bool {
         guard Self.canReleaseSpare else { return false }
-        let done: @convention(block) () -> Void = { [weak self] in _ = self?.perform(Self.wake) }
+        let done: @convention(block) () -> Void = {}
         perform(Self.rest, with: done)
+        perform(Self.wake) // 返事を待つと、その 2.5 秒の間まっ白になる
         return true
     }
 }

@@ -489,12 +489,16 @@ struct NewPageTests {
     /// 片づけは非公開の口を使う。macOS から消えたら、ここで分かる
     @Test func pageLivesOnAfterTidying() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
-        #expect(try await b.js("return window.komado.isResting()") as? Bool == true)
+        #expect(try await b.js("return window.komado.isResting(10000)") as? Bool == true)
         #expect(WKWebView.canReleaseSpare && b.web.releaseSpare())
         try await Task.sleep(for: .seconds(1))
         try await b.js("window.kept = 1; document.querySelector('[role=article]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
         #expect(try await b.js("return window.kept") as? Int == 1)
-        #expect(try await b.js("return window.komado.isResting()") as? Bool == false) // 触った直後は片づけない
+        #expect(try await b.js("return window.komado.isResting(10000)") as? Bool == false) // 触った直後は片づけない
+        // マウスが動いただけでも待つ
+        try await b.open("https://x.com/home", New.page([New.tweet(0)]))
+        try await b.js("dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 3 }))")
+        #expect(try await b.js("return window.komado.isResting(0) && !window.komado.isResting(10000)") as? Bool == true)
     }
 
     @Test func unreadCountsComeFromTheMenu() async throws {
@@ -524,7 +528,10 @@ struct NewPageTests {
     @Test func newPostsRowIsPressedByTheApp() async throws {
         let b = try await ready("/home", New.page([New.news, New.tweet(0)]), ["autoRefresh": true])
         #expect(try await b.hiddenKeys() == ["leading-row"])
-        #expect(try await b.js("let hits = 0; document.querySelector('li button').addEventListener('click', () => hits++); window.komado.refresh(1e9); return hits") as? Int == 1)
+        #expect(try await b.js("let hits = 0; window.hits = () => hits; document.querySelector('li button').addEventListener('click', e => { hits++; e.target.closest('li').remove(); }); window.komado.refresh(1e9); return hits") as? Int == 0)
+        try await b.settle()
+        #expect(b.messages.contains(.refresh)) // アプリが写しを重ねてから、renew で押す。何もない画面は通らない
+        #expect(try await b.js("window.went = 0; addEventListener('popstate', () => window.went++); return await window.komado.renew() && window.hits() === 1 && window.went === 0") as? Bool == true)
     }
 
     /// 名前は書いた人が決められる。似た文字のボタンは押さない

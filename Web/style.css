@@ -32,8 +32,7 @@
 [data-app-on] [data-app-quiet] { opacity: 0 !important }
 
 /* 一覧のまわり */
-[data-app-on] [data-app-column] { border-color: transparent !important; background-color: transparent !important; transition: opacity .2s ease-in-out }
-[data-app-veil] [data-app-column] { opacity: 0 }
+[data-app-on] [data-app-column] { border-color: transparent !important; background-color: transparent !important }
 /* 検索欄の箱は X が別の色で塗っているので、帯の色に揃える */
 [data-app-on] :is([data-app-bar], [data-app-stick]) { background-color: var(--app-bar) !important; backdrop-filter: var(--app-frost) !important }
 [data-app-on] :is([data-app-bar], [data-app-stick]) :is([data-app-bar], [data-app-stick], [data-app-strip]) { background-color: transparent !important; backdrop-filter: none !important }
