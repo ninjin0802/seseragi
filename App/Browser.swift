@@ -43,7 +43,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     /// 自動更新の間だけ重ねる、直前の画面の写し。メモリにだけ持つ
     private(set) var cover: NSImage?
     @ObservationIgnored private var renewal = Renewal()
-    /// 取り直しを始めた画面。リスト一覧なら nil
+    /// 取り直しを始めた画面。リスト一覧なら nil。途中で打ち切られたら、戻れるように残す
     @ObservationIgnored private var renewing: URL?
     /// ページを丸ごと読み込んでいて、まだ一覧が出ていない。X の起動画面を見せないために使う（仕様 6.1）
     private(set) var isStarting: Bool
@@ -284,7 +284,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         stopped = false
         loadError = nil
         // リスト一覧だけは、直接読み込むと X が起動画面のまま止まる（仕様 6.3）
-        if webView.url == nil { start() } else if page == .lists { load("/home") } else { webView.reload() }
+        if webView.url == nil { start() } else if page == .lists { load("/home") } else if let home = Renewal.wayBack(from: webView.url, to: renewing) { webView.load(URLRequest(url: home)) } else { webView.reload() }
     }
 
     private func autoReload() {
@@ -319,6 +319,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private func advance(_ event: Renewal.Event, _ stamp: Int) -> Bool {
         guard renewal.on(event, stamp) else { return false }
         if renewal.step == .idle { cover = nil; isPulling = false }
+        if event == .done { renewing = nil }
         if renewal.step == .reloading {
             // 投稿が出なかった。負担を重ねないよう 5 分休む
             restUntil = .now + 300
@@ -333,7 +334,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private func watch() {
         guard let limit = renewal.limit else { return }
         Task { [weak self, stamp = renewal.stamp] in
-            try? await Task.sleep(for: .seconds(limit))
+            try? await Task.sleep(for: .seconds(limit), clock: .suspending) // Mac が眠っている間は数えない
             self?.advance(.expired, stamp)
         }
     }

@@ -1,4 +1,5 @@
 // 一覧の取り直しが、止まったまま残らないことの証明（仕様 14.4）。起こりうる場合をすべて数え上げる
+import Foundation
 import Testing
 @testable import Komado
 
@@ -66,6 +67,17 @@ struct RenewalTests {
         for now in reachable() where now.step == .reloading {
             for step in next(now) where step.moved { #expect(step.after.step == .idle) }
         }
+    }
+
+    /// 通り道の途中で読み直しても、何もない画面に取り残されない
+    @Test func reloadOnTheWayReturnsToTheStart() {
+        let start = URL(string: "https://x.com/search?q=a")!
+        for stop in Renewal.stops {
+            #expect(Renewal.wayBack(from: URL(string: "https://x.com" + stop), to: start) == start)
+            #expect(webFile("main", "js").contains("'\(stop)'"))
+        }
+        #expect(Renewal.wayBack(from: URL(string: "https://x.com/home"), to: start) == nil)
+        #expect(Renewal.wayBack(from: URL(string: "https://x.com/settings/about"), to: nil) == nil)
     }
 
     /// I5：全部の列の合計が、15 分で 250 回を超えない。1 つの列の回数は、端の分を足した多めの数
