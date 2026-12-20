@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Seseragi のアイコン。紺から青緑の地に、3 本の水の流れ">
+<img src="docs/images/icon.png" width="128" alt="Seseragi のアイコン。水色の地に、3 本の流れが入ったガラスの水滴">
 
 # Seseragi
 
