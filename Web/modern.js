@@ -30,6 +30,12 @@ function dressNewPost(post) {
   if (!opened && !one('video', post) && media && one('photo', media)) mark(media, 'photos');
   const verbs = post.querySelector('[data-engagement-action="reply"]')?.parentElement;
   if (verbs && !broken.has('actions')) mark(verbs, opened ? 'verbs' : 'actions');
+  // 開いた投稿の下に付く、X の返信欄（返信は手元の書き込み欄で書く）と、有料の分析への誘い
+  if (opened) [...verbs?.parentElement.parentElement.children ?? []].forEach(e => {
+    if (e.contains(verbs)) return;
+    if (e.querySelector('form [data-composer]')) e.toggleAttribute('data-app-gone', true);
+    else if (e.querySelector('a[data-slot="xds-button"][href$="/account_analytics"]')) e.toggleAttribute('data-app-gone', config.hideAds);
+  });
   if (opened) mark(all('permalink', post).find(a => a.id && !around('quote', a))?.parentElement, 'stamp');
 }
 
@@ -116,17 +122,67 @@ function dressNewCard(card) {
 
 /** 写真と動画の拡大。写真の面と、下のボタンの列と、上の角のボタンを見分ける */
 function dressViewer() {
-  const bar = VIEWING.test(location.pathname) && document.querySelector('[role="dialog"] [data-engagement-action="reply"]')?.closest('[role="group"]'), box = bar && around('dialog', bar);
-  if (!box) return;
+  const boxes = VIEWING.test(location.pathname) ? [...document.querySelectorAll('[role="dialog"]')] : [];
+  if (!boxes.length) hasGivenUp = false;
+  const box = boxes.find(e => e.querySelector('[data-engagement-action="reply"]')) ?? boxes.find(e => e.hasAttribute('data-app-viewer')) ?? boxes[0];
+  if (!box) return narrow();
+  const bar = box.querySelector('[data-engagement-action="reply"]')?.closest('[role="group"]');
   let foot = bar;
-  while (foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
-  const parts = [...foot.parentElement.children], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
-  if (!stage) return; // 写真がまだ届いていない
+  while (foot && foot.parentElement !== box && !foot.parentElement.querySelector('img, video')) foot = foot.parentElement;
+  const parts = [...foot?.parentElement.children ?? []], stage = parts.find(e => e !== foot && e.querySelector('img, video'));
+  if (hasGivenUp && !stage) return narrow();
+  // 中身がまだでも、X の黒い画面が描かれる前に隠して、広げ始める
   mark(box, 'viewer');
+  widen();
+  if (!stage) return; // 写真がまだ届いていない
   mark(bar, 'deck');
   mark(foot, 'dockbar');
   mark(stage, 'stage');
   parts.forEach(e => e !== foot && e !== stage && e.querySelector('button') && mark(e, 'knob'));
+  const side = foot.parentElement.nextElementSibling ?? foot.parentElement.parentElement.nextElementSibling;
+  if (side && box.contains(side) && side.querySelector('section')) mark(side, 'replies');
+}
+/** 拡大の間、アプリはページを窓いっぱいに広げる。後ろの一覧は元の幅のまま留める。組み替わると、見ていた位置が動く */
+let isWide = false, usual = 0, hasGivenUp = false;
+function widen() {
+  if (isWide) return;
+  isWide = true;
+  if (!root.hasAttribute('data-app-viewing')) {
+    usual = innerWidth;
+    root.style.setProperty('--app-list', `${one('column')?.getBoundingClientRect().width ?? innerWidth}px`);
+    root.setAttribute('data-app-viewing', '');
+    addEventListener('resize', () => root.toggleAttribute('data-app-wide', root.hasAttribute('data-app-viewing')), { once: true });
+  }
+  send('viewing', { on: true });
+  reveal();
+}
+/** 広がる間に、X は写真の場所を何度も変える。80 ms 動かなくなってから、1 回だけ見せる。1.2 秒たったら、途中でも見せる */
+function reveal() {
+  const start = performance.now();
+  let place = '', since = start;
+  const look = guard(() => {
+    if (!isWide) return;
+    const now = performance.now(), shot = document.querySelector('[data-app-stage] :is(img, video)'), box = shot?.getBoundingClientRect();
+    const next = box?.width && root.hasAttribute('data-app-wide') ? [box.x, box.y, box.width, box.height].join() : '';
+    if (next !== place) { place = next; since = now; }
+    if (place && now - since >= 80) return root.setAttribute('data-app-seen', '');
+    if (now - start < 1200) return setTimeout(look, 16);
+    if (document.querySelector('[data-app-deck]')) return root.setAttribute('data-app-seen', '');
+    // 見分けられない作り。X の見た目のまま列の中で見せる
+    hasGivenUp = true;
+    document.querySelectorAll('[data-app-viewer]').forEach(e => e.removeAttribute('data-app-viewer'));
+    narrow();
+  });
+  look();
+}
+/** 留めを外すのは、ページの幅が戻ってから */
+function narrow() {
+  if (!isWide) return;
+  isWide = false;
+  root.removeAttribute('data-app-seen');
+  send('viewing', { on: false });
+  const free = () => { if (!isWide) { root.removeAttribute('data-app-viewing'); root.removeAttribute('data-app-wide'); } };
+  if (innerWidth === usual) free(); else addEventListener('resize', free, { once: true });
 }
 
 /** 広告かどうかは、行の名前に書いてある */

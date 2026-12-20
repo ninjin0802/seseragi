@@ -95,6 +95,8 @@ final class Deck {
     private(set) var active: Browser
     /// 使い回す書き込み欄。閉じている間も持っておく
     @ObservationIgnored private var desk: Composer?
+    @ObservationIgnored private var deskTimer: Task<Void, Never>?
+    @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var closed = false
 
     var isFull: Bool { columns.count >= settings.columnLimit }
@@ -130,6 +132,9 @@ final class Deck {
 
     // MARK: 列をいじる
 
+    /// 拡大は窓いっぱいに出るので、残すと、後ろの列や書き込み欄にキーが届いてしまう
+    private func closeViewer() { columns.forEach { $0.closeViewer() } }
+
     func activate(_ browser: Browser) { if active !== browser { active = browser } }
 
     /// もう列にある画面は、左のドックに出さない
@@ -137,6 +142,7 @@ final class Deck {
 
     /// 左のドックの項目と、⌘1〜⌘6
     func go(_ target: Browser.Target) {
+        closeViewer()
         let first = columns[0], kind = Column.Kind(rawValue: target.rawValue)!
         if !isSingle, active.column.matches(target) {
             if target == .lists, active.column.kind == .list, let id = active.column.detail { active.openList(id) } else { active.go(target) }
@@ -214,6 +220,7 @@ final class Deck {
     /// 書き込み欄を開くだけ。送るのは利用者（仕様 6.4）。返信先なしで、もう開いていれば閉じる
     func compose(replyTo id: String? = nil) {
         let browser = writingColumn
+        closeViewer()
         activate(browser)
         Task {
             if let composer {
@@ -244,13 +251,33 @@ final class Deck {
     private func putAway() {
         composer?.rest()
         columns.forEach { $0.composer = nil }
+        keepDesk()
+    }
+
+    /// 書き込み欄は 1 枚で 200 MB 以上使う。しばらく使わなければ手放す
+    private func keepDesk() {
+        deskTimer?.cancel()
+        deskTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(180))
+            guard !Task.isCancelled, let self, composer == nil else { return }
+            desk?.stop()
+            desk = nil
+        }
+    }
+
+    /// すぐ開けるように用意する。ボタンにマウスを乗せたときにも呼ぶ
+    func warmDesk() {
+        guard !closed, composer == nil, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        if desk == nil { makeDesk().warm() }
+        keepDesk()
     }
 
     /// 一覧が落ち着いてから、書き込み欄を 1 回だけ用意する
     func prepareDesk() async {
-        guard desk == nil, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard !isPrepared else { return }
+        isPrepared = true
         try? await Task.sleep(for: .seconds(3))
-        if desk == nil, !closed { makeDesk().warm() }
+        warmDesk()
     }
 
     func togglePlain() {
@@ -264,6 +291,7 @@ final class Deck {
     /// アカウントを離れる
     func close() {
         closed = true
+        deskTimer?.cancel()
         desk?.stop()
         desk = nil
         columns.forEach { $0.close() }

@@ -20,6 +20,8 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored private var work: Task<Void, Never>?
     /// X が出している画面。読み込んでいなければ nil、投稿画面を離れていれば空
     @ObservationIgnored private var place: String?
+    /// X の中で移っている途中。通り道のホームを、書き終えたと取り違えない
+    @ObservationIgnored private var isMoving = false
 
     static var script: String { pageScript("compose") }
     private static let blank = "/compose/post"
@@ -36,7 +38,7 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.uiDelegate = self
         watch = webView.observe(\.url) { [weak self] view, _ in
             MainActor.assumeIsolated {
-                guard let self, let path = view.url?.path(), !isComposing(path), self.place != nil, self.place != "" else { return }
+                guard let self, let path = view.url?.path(), !isComposing(path), self.place != nil, self.place != "", !self.isMoving else { return }
                 self.place = ""
                 done()
             }
@@ -53,7 +55,8 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func open(replyTo id: String?, zoom: Double, card: [String]) {
-        work?.cancel()
+        let last = work
+        last?.cancel()
         sleeps(false)
         isReady = false
         asks = false
@@ -61,6 +64,8 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.pageZoom = zoom
         let asked = Date.now
         work = Task { [weak self] in
+            await last?.value // 前の移動の残りと重ねない
+            if Task.isCancelled { return }
             await self?.move(to: id.map { "/intent/tweet?in_reply_to=" + $0 } ?? Self.blank)
             if Task.isCancelled { return }
             _ = await self?.ask("paint", argument: card)
@@ -89,8 +94,10 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     /// 次に備える。送信の途中かもしれないので、すぐには止めない
     func rest() {
-        work?.cancel()
+        let last = work
+        last?.cancel()
         work = Task { [weak self] in
+            await last?.value
             try? await Task.sleep(for: .seconds(10))
             if !Task.isCancelled { await self?.move(to: Self.blank) }
             if !Task.isCancelled { self?.sleeps(true) }
@@ -111,7 +118,14 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
             let ready = place == "" ? true : await canWrite(within: 10)
             if Task.isCancelled || (ready && place == path) { return }
             place = path
-            if ready, await ask("go", argument: path), await canWrite(within: 3) { return }
+            if ready {
+                isMoving = true
+                defer { isMoving = false }
+                let went = await ask("go", argument: path)
+                if went, await canWrite(within: 3) { return }
+                // 途中で替わった。返信先が合っていないかもしれないので、次は必ず移り直す
+                if Task.isCancelled { place = ""; return }
+            }
             if Task.isCancelled { return }
         }
         place = path

@@ -47,6 +47,7 @@ enum PageMessage: Equatable {
     case peek(name: String?, box: CGRect)
     case health([String: Health], missing: [String])
     case theme(dark: Bool)
+    case viewing(Bool)
     case stats(ads: Int, mutes: Int)
     case ruleError(id: String, reason: String)
 
@@ -96,6 +97,9 @@ enum PageMessage: Equatable {
         case "theme":
             guard let dark = body["dark"] as? Bool else { return nil }
             self = .theme(dark: dark)
+        case "viewing":
+            guard let on = body["on"] as? Bool else { return nil }
+            self = .viewing(on)
         case "stats":
             guard let ads = body["ads"] as? Int, let mutes = body["mutes"] as? Int, ads >= 0, mutes >= 0 else { return nil }
             self = .stats(ads: ads, mutes: mutes)

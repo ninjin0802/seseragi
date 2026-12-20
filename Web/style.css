@@ -422,10 +422,22 @@
 /* 読み込み中の骨組みの上を走る白い光。色のある背景では白い箱に見える */
 :is([data-app-on], [data-app-bare]) [class*="x-skeleton-shimmer"]::after { background-image: none !important }
 /* 写真と動画の拡大。黒い幕をやめ、一覧をすりガラスで奥へ下げて、写真だけを浮かべる */
-[data-app-now][data-app-on] [data-app-viewer] { background: color-mix(in srgb, var(--app-paper) 78%, transparent) !important; backdrop-filter: blur(30px) saturate(1.6) !important }
+[data-app-wide], [data-app-wide] body { background: transparent !important }
+[data-app-wide] [data-app-frame] { visibility: hidden !important }
+/* 形が決まるまで見せない。出すときだけ、ゆっくり濃くする */
+[data-app-now] [data-app-viewer] { opacity: 0 !important }
+[data-app-now][data-app-seen] [data-app-viewer] { opacity: 1 !important; transition: opacity .16s ease-out !important }
+[data-app-viewing] [data-app-column] { width: var(--app-list) !important; max-width: none !important; border: 0 !important }
+/* 広い窓で X が隅に出す、Grok とチャットの丸 */
+[data-app-viewing] [data-slot="xds-dock"] { display: none !important }
+/* 広い窓では、右に投稿と返信の列が付く */
+[data-app-now][data-app-on] [data-app-replies] { box-sizing: border-box; margin: 10px 10px 10px 0 !important; height: auto !important; border: 0 !important; border-radius: 18px !important; overflow: hidden !important; background: var(--app-card) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 16%, transparent), 0 8px 24px rgb(0 0 0 / .14) !important }
+[data-app-now][data-app-on] [data-app-replies] > * { border: 0 !important }
+[data-app-now][data-app-on] [data-app-viewer] { background: none !important }
 [data-app-now][data-app-on] [data-app-stage] { flex: none !important; height: 100% !important }
 [data-app-now][data-app-on] [data-app-stage] :has(> img) { display: grid !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 54px 12px 64px !important; box-sizing: border-box !important }
 [data-app-now][data-app-on] [data-app-stage] img { position: static !important; width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100% !important; border-radius: 12px !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 16%, transparent), 0 12px 34px rgb(0 0 0 / .24) !important }
+[data-app-now][data-app-on] [data-app-stage] [style*="--media-aspect-ratio"] img { width: min(100%, (100vh - 118px) * var(--media-aspect-ratio)) !important }
 [data-app-now][data-app-on] [data-app-dockbar] { position: absolute !important; z-index: 3; inset: auto 0 14px !important; height: auto !important; pointer-events: none; background: none !important }
 [data-app-now][data-app-on] [data-app-dockbar] * { border-color: transparent !important }
 [data-app-now][data-app-on] [data-app-dockbar] :has([data-app-deck]) { height: auto !important; padding: 0 !important; background: none !important }

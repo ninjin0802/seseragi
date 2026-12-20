@@ -604,10 +604,89 @@ struct NewPageTests {
         #expect(try await b.marked("deck") == ["deck"])
         // いいね済みの色は残す
         #expect(try await b.js("return getComputedStyle(document.querySelector('#heart svg')).color") as? String == "rgb(249, 24, 128)")
-        try await b.js("document.querySelector('#answer').click()")
+        // 書き込み欄は一覧の上に出るので、返信を押したら拡大は閉じる
+        try await b.js("document.querySelector('#x').onclick = () => { history.back(); document.querySelector('#layer').remove(); }; document.querySelector('#answer').click()")
+        #expect(try await b.js("return window.komado.shut()") as? Bool == true) // アプリが、書き込み欄を出す前に呼ぶ
+        #expect(try await b.js("return window.komado.shut()") as? Bool == false) // 2 回戻らない
         try await b.settle()
         #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+        #expect(b.messages.last { if case .viewing = $0 { true } else { false } } == .viewing(false))
         #expect(try await b.count("[data-app-on=home]") == 1)
+    }
+
+    /// 拡大でページが窓いっぱいに広がり、また戻るまで、後ろの一覧の幅は変わらない。X に組み直されると、見ていた位置が動く
+    @Test func theListStaysPutWhileViewing() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light"))
+        let width = { try await b.js("return document.querySelector('#list').getBoundingClientRect().width") as? Double }
+        let usual = try await width(), frame = b.web.frame
+        try await b.js("window.widths = []; new ResizeObserver(() => widths.push(document.querySelector('#list').getBoundingClientRect().width)).observe(document.querySelector('#list')); history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html)", ["html": New.viewer])
+        for _ in 0..<60 where !b.messages.contains(.viewing(true)) { try await Task.sleep(for: .milliseconds(50)) }
+        b.web.setFrameSize(NSSize(width: frame.width * 3, height: frame.height))
+        for _ in 0..<60 where try await b.js("return innerWidth") as? Double == Double(frame.width) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await width() == usual)
+        try await b.js("history.back(); document.querySelector('#layer').remove()")
+        for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await width() == usual)
+        b.web.setFrameSize(frame.size)
+        for _ in 0..<60 where try await b.count("[data-app-viewing]") == 1 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.count("[data-app-viewing]") == 0)
+        #expect(try await b.js("return [...new Set(widths)].length") as? Int == 1)
+    }
+
+    /// 拡大は、広がって形が決まるまで見せない。X が途中で動かした写真が見えると、ちらつく
+    @Test func theViewerIsShownOnlyOnceItHasSettled() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], theme: "light")), frame = b.web.frame
+        // 描かれるたびに、見えている写真の場所を控える。サンプルでは画像を読み込まないので、大きさを持たせる
+        try await b.js("""
+        window.seen = []; window.empty = 0;
+        const look = () => {
+          const shot = document.querySelector('#shot'), list = document.querySelector('[data-app-frame]');
+          if (shot && document.documentElement.hasAttribute('data-app-seen')) { const r = shot.getBoundingClientRect(), at = [r.x, r.y, r.width].map(Math.round).join(); if (seen.at(-1) !== at) seen.push(at); }
+          if (innerWidth === usual && getComputedStyle(list).visibility === 'hidden') empty++;
+        }, usual = innerWidth;
+        setInterval(look, 8); // 画面に出ていない窓では、描画に合わせた待ちが進まない
+        history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html);
+        document.querySelector('#shot').style.minWidth = '300px'
+        """, ["html": New.viewer])
+        for _ in 0..<60 where !b.messages.contains(.viewing(true)) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(try await b.count("[data-app-seen]") == 0)
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).opacity") as? String == "0")
+        // 写真が届いていても、広がるまでは見せない
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await b.count("[data-app-seen]") == 0)
+        b.web.setFrameSize(NSSize(width: frame.width * 3, height: frame.height))
+        try await b.js("let n = 0; const move = setInterval(() => { document.querySelector('#shot').style.translate = `${++n * 9}px`; if (n === 5) clearInterval(move); }, 30)")
+        for _ in 0..<60 where try await b.count("[data-app-seen]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(try await b.js("return seen.length") as? Int == 1)
+        #expect(try await b.js("return empty") as? Int == 0)
+        // 閉じ始めたら、もう見せない
+        try await b.js("history.back()")
+        for _ in 0..<60 where !b.messages.contains(.viewing(false)) { try await b.js("document.body.append(document.createElement('i'))"); try await Task.sleep(for: .milliseconds(50)) }
+        #expect(try await b.count("[data-app-seen]") == 0)
+    }
+
+    /// 投稿の画面から、その返信の写真を開いたとき。横の列の返信は、後ろの投稿ではなく、写真の投稿へ
+    @Test func replyingBesideAPhotoGoesToThatPost() async throws {
+        let b = try await ready("/sample_user_1/status/1000000000000000001", New.page([New.tweet(1)]))
+        try await b.js("""
+        history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html);
+        const row = document.querySelector('[data-app-frame] li[data-key]').cloneNode(true); row.id = 'beside'; row.querySelector('[data-href]').removeAttribute('data-href'); document.querySelector('#viewer').append(row);
+        """, ["html": New.viewer])
+        try await b.settle()
+        try await b.js("document.querySelector('#beside [data-engagement-action=reply] button').click()")
+        try await b.settle()
+        #expect(b.messages.contains(.compose(replyTo: "1000000000000000009")))
+    }
+
+    /// 写真が届かないときは X の見た目に戻し、ページが動くたびに開け閉めを繰り返さない
+    @Test func aViewerWithoutAPhotoIsGivenUpOnce() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("history.pushState(null, '', '/sample_user_3/status/1000000000000000009/photo/1'); document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#shot').remove()", ["html": New.viewer])
+        for _ in 0..<80 where !b.messages.contains(.viewing(false)) { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<5 { try await b.js("document.querySelector('#viewer').append(document.createElement('i'))"); try await Task.sleep(for: .milliseconds(50)) }
+        #expect(b.messages.filter { if case .viewing = $0 { true } else { false } } == [.viewing(true), .viewing(false)])
+        #expect(try await b.js("return getComputedStyle(document.querySelector('#viewer')).opacity") as? String == "1")
     }
 
     /// 中身がまだの札や、ほかの板には触らない
@@ -670,6 +749,31 @@ struct NewPageTests {
         try await b.open("https://x.com/compose/post", html)
         _ = try await b.js("return window.komado.dress()")
         return b
+    }
+
+    /// X は開いたままの札を使い回し、閉じた直後も前の返信先を覚えている。違う相手への返信を書かせない
+    @Test(arguments: [(50, true), (100_000, false)])
+    func movingInsideNeverKeepsTheOldReply(_ forgets: Int, _ opens: Bool) async throws {
+        let b = try await writing(New.compose())
+        try await b.js("""
+        const sheet = document.querySelector('[role=dialog]'), spot = Object.assign(document.createElement('div'), { id: 'quoted' });
+        addEventListener('popstate', () => {
+          const now = performance.now(), id = /in_reply_to=(\\d+)/.exec(location.search)?.[1];
+          if (location.pathname === '/home') { sheet.remove(); window.left = now; return; }
+          if (sheet.isConnected) return;
+          if (!spot.isConnected && !sheet.contains(spot) || now - (window.left ?? 0) > forgets) {
+            spot.innerHTML = `<div><div data-post-avatar></div></div><a href="/sample_user_1/status/${id}"></a>`;
+            if (id) sheet.querySelector('form').prepend(spot); else spot.remove();
+          }
+          document.body.append(sheet);
+        });
+        """, ["forgets": forgets])
+        #expect(try await b.js("return await window.komado.go('/intent/tweet?in_reply_to=1')") as? Bool == true)
+        #expect(try await b.count("[role=dialog] [data-post-avatar]") == 1)
+        #expect(try await b.js("return await window.komado.go('/intent/tweet?in_reply_to=2')") as? Bool == opens)
+        if opens { #expect(try await b.js("return document.querySelector('#quoted a').getAttribute('href')") as? String == "/sample_user_1/status/2") }
+        #expect(try await b.js("return await window.komado.go('/compose/post')") as? Bool == opens)
+        if opens { #expect(try await b.count("[role=dialog] [data-post-avatar]") == 0) }
     }
 
     @Test func composerPartsAreFound() async throws {

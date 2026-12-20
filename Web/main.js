@@ -26,9 +26,10 @@ function clearMarks() {
   root.removeAttribute('data-app-dressed');
   root.removeAttribute('data-app-bare');
   root.removeAttribute('data-app-veil');
+  narrow();
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
-    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout', 'viewer', 'stage', 'dockbar', 'deck', 'knob']) {
+    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout', 'viewer', 'stage', 'dockbar', 'deck', 'knob', 'replies']) {
     for (const e of document.querySelectorAll(`[data-app-${name}]`)) e.removeAttribute(`data-app-${name}`);
   }
 }
@@ -518,10 +519,16 @@ const onDown = event => {
 const compose = (replyTo = '') => { delete last.compose; send('compose', { replyTo }); };
 /** 返信は、一覧の上の書き込み欄で書く（仕様 6.4） */
 function reply(post) {
-  // 写真の拡大では、投稿の番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
-  const id = (!post ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
+  // 写真の拡大では、下のボタンも、横の列で開いている投稿も、番号は住所にある。開いた投稿は、自分へのリンクが引用より後ろにあるか、ないこともある
+  const id = (!post || post.matches('[data-app-viewer] [data-app-opened]') ? VIEWING.exec(location.pathname)?.[1] : post.hasAttribute('data-app-opened') && route.page === 'post' ? route.id : linkOf(post)?.pathname.split('/')[3]) ?? '';
   if (/^\d{1,20}$/.test(id)) compose(id);
   return !!id;
+}
+/** 拡大を閉じる。列の上に何かを出す前に、アプリが呼ぶ */
+function shut() {
+  const button = VIEWING.test(location.pathname) && document.querySelector('[data-app-knob] button:has([data-icon="icon-close-md"])');
+  if (button) button.click();
+  return !!button;
 }
 const onClick = event => {
   if (pressed) { pressed = false; event.stopPropagation(); event.preventDefault(); return; }
@@ -553,7 +560,7 @@ const onMenu = event => {
 };
 // アイコンを長押しするか、トラックパッドを押し込んだら、その人の最近の投稿を出してもらう（仕様 6.11）。置いただけのときは、X のプロフィールの札に任せる
 let hovering = null, holdTimer, peeking = false, pressed = false;
-const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
+const faceAt = event => { const avatar = IDLE.has(route.page) || !event.target.closest || event.target.closest('[data-app-viewer]') ? null : around('avatar', event.target); return avatar && ownerOf(avatar) ? avatar : null; };
 function leave() {
   clearTimeout(holdTimer);
   hovering = null;
@@ -849,7 +856,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
