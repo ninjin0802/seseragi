@@ -348,15 +348,14 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         guard restUntil < .now else { return }
         // 省電力モードでは 2 分に 1 回まで
         if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
-        Task { await renew(reloads: isStale) }
+        Task { await renew(reloads: await isStale()) }
     }
 
-    /// 長く開いたページは、X がためた分だけメモリが増える。3 時間たったら、だれも触っていない間に読み直す（仕様 6.4）
-    private var isStale: Bool {
+    /// 長く開いたページは、X が読んだ投稿をためる分だけメモリが増え、片づけ（6.17）では減らない。30 分たったら、だれも触っていない間に読み直す（仕様 6.4）
+    private func isStale() async -> Bool {
         // 通知の列は、読み直すと、どれが新しい行か分からなくなる。増え方も小さい
-        guard loaded.timeIntervalSinceNow < -3 * 3600, isAtStart, page != .notifications, composer == nil, !isViewing else { return false }
-        let touches: [CGEventType] = [.mouseMoved, .scrollWheel, .keyDown, .leftMouseDown]
-        return touches.allSatisfy { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 60 }
+        guard loaded.timeIntervalSinceNow < -30 * 60, isAtStart, page != .notifications, composer == nil, !isViewing else { return false }
+        return await call("return window.komado?.isResting(60000)") as? Bool == true
     }
 
     /// WebKit がため込んだ分を手放させる時か（仕様 6.17）
