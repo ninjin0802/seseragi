@@ -1,4 +1,5 @@
 // 新しい版の X に差し込むスクリプトのテスト（仕様 8.4・14.1）。1 つのテストで 1 つの動きだけを見る
+import AppKit
 import Foundation
 import Testing
 @testable import Komado
@@ -58,6 +59,18 @@ struct NewPageTests {
         let b = try await ready("/home", rows, ["wall": true])
         #expect(try await b.js(ask) as? String == "rgba(0, 0, 0, 0)")
         #expect(try await b.js("return getComputedStyle(document.documentElement).backgroundColor") as? String == "rgba(0, 0, 0, 0)")
+    }
+
+    /// 下へ送っても、地の色が途中で切れない。計算上の色ではなく、描かれた画素を見る
+    @Test(arguments: ["light", "dark"]) func backdropReachesTheWholePage(_ theme: String) async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)], before: "<div style='height:3000px'></div>", theme: theme), ["paper": ["rgb(255 0 0)", "rgb(255 0 0)"]])
+        try await b.js("scrollTo(0, 1200)")
+        let image = try await b.web.takeSnapshot(configuration: nil)
+        let pixels = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init))
+        for y in stride(from: 0.3, through: 0.95, by: 0.05) {
+            let color = try #require(pixels.colorAt(x: pixels.pixelsWide / 2, y: Int(Double(pixels.pixelsHigh) * y))?.usingColorSpace(.sRGB))
+            #expect(color.redComponent > 0.9 && color.greenComponent < 0.3, "\(theme) \(y) \(color)")
+        }
     }
 
     @Test func homeTellsTheAppWhatItShows() async throws {

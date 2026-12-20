@@ -62,11 +62,11 @@ enum New {
     <button role=tab aria-selected=false><span>作り物の題<span aria-hidden=true>作り物の題</span></span></button>
     """
 
-    /// 上の帯・一覧・下のメニュー。top は、上の帯の中身
+    /// 上の帯・一覧・下のメニュー。top は、上の帯の中身。html にも地の色があり、html と body の高さは 1 画面ぶんしかない【確認済：2026-12-20、本物】
     static func page(_ rows: [String], top: String? = nil, before: String = "", theme: String = "dark") -> String {
         """
-        <!doctype html><html data-theme=\(theme)><meta charset=utf-8><meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src-attr 'unsafe-inline'">
-        <body style="margin:0"><div data-app-frame><main>
+        <!doctype html><html data-theme=\(theme) style="height:100%;background-color:\(theme == "light" ? "#fff" : "#000")"><meta charset=utf-8><meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src-attr 'unsafe-inline'">
+        <body style="margin:0;height:100%"><div data-app-frame><main>
         <div id=chrome data-top-chrome style="position:sticky;top:0"><div id=topbar>\(top ?? "<button id=me aria-label=アカウントメニュー><img alt='@sample_user_9'></button>")</div></div>
         <div id=tabs data-top-chrome><div><div role=tablist>\(homeTabs)</div></div></div>
         <button data-top-chrome-follow><img alt='@sample_user_5'>新しいポスト</button>\(before)

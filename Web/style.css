@@ -5,7 +5,8 @@
   --app-sub: color-mix(in srgb, CanvasText 55%, transparent);
 }
 [data-app-on][data-app-dark] { color-scheme: dark; --app-paper: var(--app-night, Canvas) }
-[data-app-on] body { background-color: var(--app-paper) !important }
+/* X は html にも地の色を塗り、html も body も高さは 1 画面ぶん。body だけだと、下へ送ったときに途中で切れる */
+[data-app-on], [data-app-on] body { background-color: var(--app-paper) !important }
 /* 写真の背景。写真は外枠が後ろに敷き、ページは透かすだけ（仕様 6.14） */
 [data-app-on][data-app-wall] { --app-bar: color-mix(in srgb, Canvas 70%, transparent); --app-frost: blur(28px) saturate(1.6) }
 [data-app-on][data-app-wall], [data-app-on][data-app-wall] body { background: transparent !important }
