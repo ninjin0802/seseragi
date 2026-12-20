@@ -458,16 +458,16 @@ struct NewPageTests {
         const add = (key, inside) => { const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-' + key; if (inside) e.innerHTML = inside; document.querySelector('#list').prepend(e); return e; };
         add('a').querySelector('svg').dataset.icon = 'icon-heart-fill'; add('b').querySelector('svg').dataset.icon = 'icon-repost-fill'; add('c', post); count();
         """, ["post": New.post(3)])
-        try await Task.sleep(for: .milliseconds(400))
+        for _ in 0..<50 where told().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         #expect(told() == [[.reply, .repost, .like]])
         // 見ていた行が全部押し出されるほど、まとめて届いたとき
         try await b.js("[...document.querySelectorAll('#list > li')].forEach((e, i) => e.dataset.key = 'notification-z' + i)")
         #expect(try await b.js("return window.komado.sift()") as? Bool == true)
-        #expect(told().count == 2 && told()[1].count == 6)
+        #expect(told().map(\.count) == [3, 6])
         // 上に別の行があっても、いちばん上と分かる
         try await b.js("const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-y'; const tip = document.createElement('li'); tip.dataset.key = 'promoted-1'; document.querySelector('#list').prepend(tip, e); count()")
         #expect(try await b.js("return window.komado.sift()") as? Bool == true)
-        #expect(told().count == 3 && told()[2].count == 1)
+        #expect(told().map(\.count) == [3, 6, 1])
         // 「@ツイート」のタブでは見分けられない。アプリは件数だけを知らせる
         #expect(try await b.js("history.pushState(null, '', '/notifications/mentions'); return window.komado.sift()") as? Bool == false)
     }

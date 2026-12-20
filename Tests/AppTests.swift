@@ -304,7 +304,7 @@ struct AppTests {
         for file in ["SamplePage.swift", "NewSample.swift"] {
             let text = try String(contentsOf: dir.appending(path: file), encoding: .utf8)
             #expect(!text.contains("twimg" + ".com") && !text.contains("t.co" + "/"))
-            let pages: Set<Substring> = ["home", "explore", "notifications", "search", "i", "testable", "discardableResult"]
+            let pages: Set<Substring> = ["home", "explore", "notifications", "search", "i", "testable", "discardableResult", "escaping", "MainActor", "Sendable"]
             for match in text.matches(of: /(?:href=["']\/|@)(\w+)/) where !pages.contains(match.1) { #expect(match.1.hasPrefix("sample_user_"), "\(match.1)") }
         }
     }
