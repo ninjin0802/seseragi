@@ -33,11 +33,18 @@ func noticeText(_ kinds: [NoticeKind], chosen: Set<NoticeKind>) -> String? {
 /// X のメニューにある未読の数。最初に届いた数は、開く前からあったものなので数えない
 struct Unread {
     private var last: (notices: Int, chats: Int)?
-    mutating func update(notices: Int, chats: Int) -> (notices: Int, chats: Int) {
+    /// 増えたのに、まだ知らせていない通知の数。読まれて減ったら、その分は知らせない
+    private(set) var waiting = 0
+
+    /// 増えた DM の数を返す
+    mutating func update(notices: Int, chats: Int) -> Int {
         defer { last = (notices, chats) }
-        guard let last else { return (0, 0) }
-        return (max(0, notices - last.notices), max(0, chats - last.chats))
+        guard let last else { return 0 }
+        waiting = min(waiting + max(0, notices - last.notices), notices)
+        return max(0, chats - last.chats)
     }
+
+    mutating func told() { waiting = 0 }
 }
 
 /// 前面にいる間は出さない（macOS の決まりどおり）。押したら、その画面を開く

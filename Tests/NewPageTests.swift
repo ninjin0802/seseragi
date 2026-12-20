@@ -460,11 +460,23 @@ struct NewPageTests {
         """, ["post": New.post(3)])
         try await Task.sleep(for: .milliseconds(400))
         #expect(told() == [[.reply, .repost, .like]])
+        // 見ていた行が全部押し出されるほど、まとめて届いたとき
+        try await b.js("[...document.querySelectorAll('#list > li')].forEach((e, i) => e.dataset.key = 'notification-z' + i)")
+        #expect(try await b.js("return window.komado.sift()") as? Bool == true)
+        #expect(told().count == 2 && told()[1].count == 6)
+        // 上に別の行があっても、いちばん上と分かる
+        try await b.js("const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-y'; const tip = document.createElement('li'); tip.dataset.key = 'promoted-1'; document.querySelector('#list').prepend(tip, e); count()")
+        #expect(try await b.js("return window.komado.sift()") as? Bool == true)
+        #expect(told().count == 3 && told()[2].count == 1)
+        // 「@ツイート」のタブでは見分けられない。アプリは件数だけを知らせる
+        #expect(try await b.js("history.pushState(null, '', '/notifications/mentions'); return window.komado.sift()") as? Bool == false)
     }
 
     @Test func unreadCountsComeFromTheMenu() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
         try await b.js("const a = document.querySelector('nav a[href=\"/notifications\"]'); a.setAttribute('aria-label', '通知（未読のお知らせ1,203件）'); a.insertAdjacentHTML('afterend', '<a href=\"/i/chat\" aria-label=チャット></a>'); window.komado.tally(); window.komado.tally(0)")
+        #expect(!b.messages.contains { if case .unread = $0 { true } else { false } }) // 2 回続けて同じになるまで送らない
+        try await b.js("window.komado.tally(0)")
         #expect(b.messages.filter { if case .unread = $0 { true } else { false } } == [.unread(notices: 1203, chats: 0)])
     }
 

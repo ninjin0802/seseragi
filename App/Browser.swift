@@ -77,10 +77,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     @ObservationIgnored private let world = WKContentWorld.world(name: "komado")
     @ObservationIgnored private var restUntil = Date.distantPast
     @ObservationIgnored private var lastCrash = Date.distantPast
-    /// ページを丸ごと読み込んだ時刻と、通知の一覧を見に行った時刻
+    /// ページを丸ごと読み込んだ時刻
     @ObservationIgnored private var loaded = Date.now
-    @ObservationIgnored private var checked = Date.distantPast
-    @ObservationIgnored private var isChecking = false
 
     /// ログインして、X の画面が動いている
     var isReady: Bool { page != .login && !settings.plainMode }
@@ -338,23 +336,19 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 
     /// 長く開いたページは、X がためた分だけメモリが増える。3 時間たったら、だれも触っていない間に読み直す（仕様 6.4）
     private var isStale: Bool {
-        guard loaded.timeIntervalSinceNow < -3 * 3600, isAtStart, composer == nil, !isViewing else { return false }
+        // 通知の列は、読み直すと、どれが新しい行か分からなくなる。増え方も小さい
+        guard loaded.timeIntervalSinceNow < -3 * 3600, isAtStart, page != .notifications, composer == nil, !isViewing else { return false }
         let touches: [CGEventType] = [.mouseMoved, .scrollWheel, .keyDown, .leftMouseDown]
         return touches.allSatisfy { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 60 }
     }
 
-    /// 未読が増えたので、種類を見分けるために通知の一覧を取り直す。窓が隠れていても行う。60 秒に 1 回まで（仕様 6.16）。下を読んでいるときなど、できなければ false
+    /// 通知の一覧を取り直し、増えた行の種類を知らせる。窓が隠れていても行う（仕様 6.16）。使っている途中など、見分けられなければ false
     func checkNotices() async -> Bool {
-        if isChecking { return true }
-        isChecking = true
-        defer { isChecking = false }
-        let rest = 60 + checked.timeIntervalSinceNow
-        if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
-        guard page == .notifications, renewal.step == .idle, peekBox == nil, !isViewing, composer == nil,
-              await call("return window.komado?.canPull()") as? Bool == true else { return false }
-        checked = .now
-        await renew()
-        return true
+        guard renewal.step == .idle, peekBox == nil, !isViewing, composer == nil, restUntil < .now,
+              await call("return window.komado?.isFree()") as? Bool == true else { return false }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
+        guard await renew() else { return false }
+        return await call("return window.komado?.sift()") as? Bool == true
     }
 
     /// 引っ張って離した。利用者の操作なので、自動更新が休んでいても行う
@@ -365,18 +359,20 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     }
 
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
-    private func renew(reloads: Bool = false) async {
-        guard renewal.begin() else { return }
+    /// 読み直さずに取り直せたら true
+    @discardableResult
+    private func renew(reloads: Bool = false) async -> Bool {
+        guard renewal.begin() else { return false }
         watch()
         var stamp = renewal.stamp
         let image = try? await webView.takeSnapshot(configuration: nil)
-        guard advance(image == nil ? .failed : .covered, stamp), let image else { return }
+        guard advance(image == nil ? .failed : .covered, stamp), let image else { return false }
         cover = image
         stamp = renewal.stamp
         renewing = page == .lists ? nil : webView.url
         // 失敗と同じ道で、写しを重ねたまま丸ごと読み直す
         let isDone = reloads ? false : await call("return window.komado?.renew()") as? Bool == true
-        advance(isDone ? .done : .failed, stamp)
+        return advance(isDone ? .done : .failed, stamp) && isDone
     }
 
     /// 取り直しを進め、その段階に要ることをする

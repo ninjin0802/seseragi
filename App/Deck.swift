@@ -101,6 +101,9 @@ final class Deck {
     @ObservationIgnored private var deskTimer: Task<Void, Never>?
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var unread = Unread()
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    /// 通知の一覧を見に行くのは、60 秒に 1 回まで
+    @ObservationIgnored private var lookedAt = Date.distantPast
     @ObservationIgnored private var closed = false
 
     var isFull: Bool { columns.count >= settings.columnLimit }
@@ -136,24 +139,41 @@ final class Deck {
 
     // MARK: 通知（仕様 6.16）
 
-    /// 未読の数が増えた。どの列にも同じ数が届くので、いちばん左のものだけを使う
+    /// 未読の数が変わった。どの列にも同じ数が届くので、いちばん左のものだけを使う
     func tell(notices: Int, chats: Int, from browser: Browser) {
         guard browser === columns[0] else { return }
-        let new = unread.update(notices: notices, chats: chats)
-        if new.chats > 0 { post([NoticeKind](repeating: .chat, count: new.chats), opens: .chat) }
-        guard new.notices > 0, settings.notices != [.chat], !settings.notices.isEmpty else { return }
-        // 種類は、通知の列を取り直して見分ける。できなければ、数だけを知らせる
-        Task {
-            if await noticeColumn?.checkNotices() != true { NoticeCenter.shared.post("新しい通知 \(new.notices) 件", opens: .notifications, sounds: settings.noticeSound) }
+        let newChats = unread.update(notices: notices, chats: chats)
+        if newChats > 0 { post(noticeText([NoticeKind](repeating: .chat, count: newChats), chosen: settings.notices), opens: .chat) }
+        guard noticeTask == nil, unread.waiting > 0 else { return }
+        noticeTask = Task { [weak self, rest = 60 + lookedAt.timeIntervalSinceNow] in
+            if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+            if !Task.isCancelled { await self?.lookAtNotices() }
         }
     }
 
-    /// 通知の列に、新しい行が出た
-    func tell(_ kinds: [NoticeKind], from browser: Browser) { if browser === noticeColumn { post(kinds, opens: .notifications) } }
+    /// 種類は、通知の列を取り直して見分ける。できなければ、数だけを知らせる。待つ間に読まれたか、知らせ終えていれば、何もしない
+    private func lookAtNotices() async {
+        defer { noticeTask = nil }
+        guard unread.waiting > 0, !settings.notices.subtracting([.chat]).isEmpty else { return unread.told() }
+        lookedAt = .now
+        let column = settings.autoRefresh ? columns.first { $0.path == "/notifications" } : nil
+        if let column, await column.checkNotices() {
+            // 前の一覧が先に出て、新しい行はあとから届く。届くと tell(_:from:) が知らせて、waiting が 0 になる
+            for _ in 0..<30 where unread.waiting > 0 { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        if unread.waiting > 0, !closed { post("新しい通知 \(unread.waiting) 件", opens: .notifications) }
+        unread.told()
+    }
 
-    private var noticeColumn: Browser? { settings.autoRefresh ? columns.first { $0.page == .notifications } : nil }
-    private func post(_ kinds: [NoticeKind], opens target: Browser.Target) {
-        if let text = noticeText(kinds, chosen: settings.notices) { NoticeCenter.shared.post(text, opens: target, sounds: settings.noticeSound) }
+    /// 通知の列に、新しい行が出た。同じ画面の列が 2 つあっても、1 回だけ
+    func tell(_ kinds: [NoticeKind], from browser: Browser) {
+        guard browser === columns.first(where: { $0.page == .notifications }) else { return }
+        unread.told()
+        post(noticeText(kinds, chosen: settings.notices), opens: .notifications)
+    }
+
+    private func post(_ text: String?, opens target: Browser.Target) {
+        if let text { NoticeCenter.shared.post(text, opens: target, sounds: settings.noticeSound) }
     }
 
     // MARK: 列をいじる
@@ -316,6 +336,7 @@ final class Deck {
 
     /// アカウントを離れる
     func close() {
+        noticeTask?.cancel()
         closed = true
         deskTimer?.cancel()
         desk?.stop()

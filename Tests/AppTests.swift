@@ -68,8 +68,11 @@ struct AppTests {
     /// 開く前からあった未読と、読んで減った分は知らせない
     @Test func onlyNewUnreadIsCounted() {
         var unread = Unread()
-        let steps = [(5, 1), (7, 1), (0, 0), (1, 2)].map { unread.update(notices: $0.0, chats: $0.1) }
-        #expect(steps.map(\.notices) == [0, 2, 0, 1] && steps.map(\.chats) == [0, 0, 0, 2])
+        var chats: [Int] = [], waiting: [Int] = []
+        for (n, c) in [(5, 1), (7, 1), (8, 1), (1, 1), (0, 0), (1, 2)] { chats.append(unread.update(notices: n, chats: c)); waiting.append(unread.waiting) }
+        #expect(chats == [0, 0, 0, 0, 0, 2] && waiting == [0, 2, 3, 1, 0, 1])
+        unread.told()
+        #expect(unread.waiting == 0)
         #expect(noticeText([.repost, .reply, .repost, .like, .other], chosen: [.chat, .reply, .repost]) == "返信・メンション 1 件、リポスト 2 件")
         #expect(noticeText([.like, .other], chosen: [.reply]) == nil)
     }
