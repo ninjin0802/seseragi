@@ -17,7 +17,7 @@ function dressNew() {
   root.toggleAttribute('data-app-reply', !!quoted);
   mark(box, 'box'); mark(form, 'form'); mark(quoted, 'quoted');
   // 引用する投稿は入力欄の下（仕様 6.4）
-  all('quoteCard', form).filter(e => one('draft', form)?.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).forEach(e => mark(e, 'quotecard'));
+  all('quoteCard', box).filter(e => one('draft', box)?.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).forEach(e => mark(e, 'quotecard'));
   mark(one('closeCompose', box), 'closecompose');
   mark(one('drafts', box), 'drafts');
   mark(one('closeCompose', box)?.closest('[data-slot]:not(button)'), 'head');
@@ -120,7 +120,7 @@ function stay() {
 let left = null;
 async function go(path) {
   if (isNew()) {
-    const until = async done => { for (const end = performance.now() + 1500; !done() && performance.now() < end;) await new Promise(r => setTimeout(r, 10)); return done(); };
+    const until = async (done, wait = 1500) => { for (const end = performance.now() + wait; !done() && performance.now() < end;) await new Promise(r => setTimeout(r, 10)); return done(); };
     // 新しい版は開いたままの札を使い回し、返信先を替えない。一度ホームへ戻して閉じてから開く
     const isReply = /in_reply_to=/.test(path), isQuote = /quote_tweet_id=/.test(path);
     // 返信先は入力欄の上に、引用は下に出る。それぞれの中にあるものは数えない
@@ -136,7 +136,8 @@ async function go(path) {
     if (stale) await new Promise(r => setTimeout(r, 150));
     visit(path);
     // 返信先が違うまま書かせない。合わなければ、アプリが丸ごと読み直す
-    return until(() => !!one('draft') && replying() === isReply && quoting() === isQuote);
+    // 引用の札は X が取りに行くので、遅い回線では返信先より時間がかかる
+    return until(() => !!one('draft') && replying() === isReply && quoting() === isQuote, isQuote ? 6000 : 1500);
   }
   left = one('draft');
   visit(path);

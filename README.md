@@ -167,7 +167,7 @@ git clone https://github.com/ninjin0802/seseragi.git && cd seseragi && ./build.s
 ## 開発
 
 ```sh
-swift test     # 作り物のページで 172 件。X には通信しません
+swift test     # 作り物のページで 174 件。X には通信しません
 ./build.sh     # build/Seseragi.app
 ```
 

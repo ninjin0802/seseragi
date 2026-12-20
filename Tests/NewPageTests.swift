@@ -482,6 +482,34 @@ struct NewPageTests {
         #expect(r?[3] as? Bool == false)
     }
 
+    /// ダブルクリックしても 1 回だけ。リポストしてすぐ取り消すことはない（仕様 1.3「押し直さない」）
+    @Test func doubleClickingRepostsOnce() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        _ = try await b.js(reposting, ["icons": true, "detail": 1, "hold": 0])
+        let again = try await b.js("""
+        const button = document.querySelector('#rt'), o = { bubbles: true, cancelable: true, button: 0, detail: 2 };
+        button.dispatchEvent(new MouseEvent('mousedown', o)); button.dispatchEvent(new MouseEvent('mouseup', o)); button.dispatchEvent(new MouseEvent('click', o));
+        await new Promise(r => setTimeout(r, 300));
+        return [done.join(), !!document.querySelector('[role=menu]')]
+        """) as? [Any]
+        #expect(again?[0] as? String == "rp")
+        #expect(again?[1] as? Bool == false)
+    }
+
+    /// 長押しのあとに押し込んでも、引用は 1 回だけ
+    @Test func holdThenDeepPressQuotesOnce() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("""
+        const button = document.querySelector('[data-engagement-action=retweet] button'), o = { bubbles: true, cancelable: true, button: 0, detail: 1 };
+        button.dispatchEvent(new MouseEvent('mousedown', o));
+        await new Promise(r => setTimeout(r, 650));
+        button.dispatchEvent(new Event('webkitmouseforcedown', { bubbles: true }));
+        button.dispatchEvent(new MouseEvent('mouseup', o)); button.dispatchEvent(new MouseEvent('click', o));
+        """)
+        try await b.settle()
+        #expect(b.messages.filter { $0 == .quote("1000000000000000001") }.count == 1)
+    }
+
     /// 長押しは引用。何も押さず、書き込み欄に任せる
     @Test func holdingRepostQuotes() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))

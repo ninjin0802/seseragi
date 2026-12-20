@@ -568,19 +568,24 @@ function reply(post) {
 }
 /** 引用も同じ欄で書く。ボタンもメニューも押さない（仕様 6.4） */
 function quoteFrom(button) {
+  if (pressed) return; // 長押しのあとの押し込みで、もう一度開かない
   pressed = true; // 指を離したときのクリックで、リポストしない
   const id = idOf(around('post', button));
   if (/^\d{1,20}$/.test(id)) { delete last.quote; send('quote', { id }); }
 }
-/** クリックでのリポスト。開いたメニューの「リポスト」を 1 回だけ押す。1 つに決まらなければ押さずに見せる（仕様 1.3） */
-let wanted = 0;
+/** クリックでのリポスト。そのボタンから開いたメニューの「リポスト」を 1 回だけ押す。1 つに決まらなければ押さずに見せる（仕様 1.3） */
+let wanted = null;
 function pick(menu) {
   if (!wanted) return;
-  const fresh = performance.now() - wanted < 1500, items = all('repostItem', menu);
-  wanted = 0;
+  const owner = menu.getAttribute('aria-labelledby');
+  if (owner && wanted.owner && owner !== wanted.owner) return;
+  const fresh = performance.now() - wanted.at < 1500, items = all('repostItem', menu);
+  wanted = null;
   if (!fresh || items.length !== 1) return;
   menu.toggleAttribute('data-app-quiet', true);
   items[0].click();
+  // X が閉じなかったら、見えないまま残さず見せる
+  setTimeout(() => menu.isConnected && menu.removeAttribute('data-app-quiet'), 1000);
 }
 /** 拡大を閉じる。列の上に何かを出す前に、アプリが呼ぶ */
 function shut() {
@@ -592,7 +597,12 @@ const onClick = event => {
   if (pressed) { pressed = false; event.stopPropagation(); event.preventDefault(); return; }
   // キーボードからのクリック（detail が 0）は、X のメニューのまま
   const repost = event.detail > 0 && repostAt(event);
-  if (repost) { event.stopPropagation(); event.preventDefault(); wanted = performance.now(); repost.click(); return; }
+  if (repost) {
+    event.stopPropagation(); event.preventDefault();
+    // ダブルクリックの 2 回目で取り消さない
+    if (event.detail === 1) { wanted = { at: performance.now(), owner: repost.id }; repost.click(); }
+    return;
+  }
   const button = !IDLE.has(route.page) && event.button === 0 && around('reply', event.target);
   // 投稿の「…」だけは右クリックの場所に開くので、ここでは決めない
   const hit = !IDLE.has(route.page) && event.target.closest?.('button, [data-app-tab]'), owner = hit && around('post', hit), box = hit && hit.getBoundingClientRect();
@@ -656,6 +666,7 @@ const onDeepPress = event => {
 const onOut = event => { if (!event.relatedTarget) leave(); };
 const onKey = event => {
   glide = null;
+  wanted = null; // キーボードで開いたメニューは押さない
   touched = performance.now();
   const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.isComposing;
   if (plain && !IDLE.has(route.page) && !one('dialog') && !event.target.closest?.('input, textarea, [contenteditable="true"]')) {
