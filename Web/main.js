@@ -423,10 +423,36 @@ function applyFrame() {
     if (name) send('listName', { listId: route.id, name });
   }
   sendTheme();
+  sift();
   const count = reason => [...seen.values()].filter(e => e.reason === reason).length;
   send('stats', { ads: count('ad'), mutes: count('mute') });
 }
 const isOn = tab => tab?.getAttribute('aria-selected') === 'true';
+
+// ---- macOS の通知（仕様 6.16） ----
+/** X が自分で調べている未読の数。読み上げ用の名前に入っている。開いてすぐは数が入っていないので、1 分待つ。組み直しの途中の数を送らないよう、2 回続けて同じときだけ送る */
+let tallied = '', chats = 0;
+function tally(wait = 60000) {
+  const label = name => one(name)?.getAttribute('aria-label'), count = text => +(text.replace(/[,.\s]/g, '').match(/\d+/)?.[0] ?? 0);
+  if (performance.now() < wait || !label('notifications')) return;
+  if (label('chat')) chats = count(label('chat'));
+  const now = { notices: count(label('notifications')), chats }, text = JSON.stringify(now);
+  if (text === tallied) send('unread', now);
+  tallied = text;
+}
+/** 通知の一覧の上に増えた行の種類だけを送る。名前も文も番号も送らない。見分けられる状態なら true（旧版、ほかのタブ、下を読んでいる、はじめて見る、なら false） */
+const met = new Set();
+function sift() {
+  if (location.pathname !== '/notifications' || document.querySelector('li[data-key]')?.dataset.index !== '0') return false;
+  const rows = [...document.querySelectorAll('li[data-key^="notification"]')], isFirst = !met.size, old = rows.findIndex(e => met.has(e.dataset.key));
+  const fresh = (old < 0 ? rows : rows.slice(0, old)).slice(0, 50);
+  rows.forEach(e => met.add(e.dataset.key));
+  if (isFirst) return false;
+  if (fresh.length) { delete last.notices; send('notices', { kinds: fresh.filter(e => !e.hasAttribute('data-app-hide')).map(kindOf) }); } // ミュートした分だけなら空
+  return true;
+}
+/** いいねとフォローは先頭の絵で、返信とメンションは投稿そのものの形で見分ける */
+const kindOf = row => one('reply', row) ? 'reply' : { 'icon-repost-fill': 'repost', 'icon-heart-fill': 'like', 'icon-person-fill': 'follow' }[row.querySelector('svg[data-icon]')?.dataset.icon] ?? 'other';
 
 // ---- 健康診断（仕様 9.2） ----
 function checkHealth(final = false) {
@@ -697,13 +723,14 @@ async function settle(mark, stays) {
   if (stays() && isFar()) { approach(); await pause(150); }
 }
 
+/** 利用者が使っている途中か：重なった画面、10 秒以内の操作、選んだ文字、音の出ている動画 */
+const isBusyHere = () => !!(one('dialog') || one('menu') || hovering || one('personCard')) || performance.now() - touched < 10000 || !getSelection().isCollapsed || [...document.querySelectorAll('video')].some(v => !v.paused && !v.muted);
+const isFree = () => canPull() && !isBusyHere() && !glide && following;
 /** 自動更新（仕様 6.4）。上へ戻すか、届いた新着の行を押す。どちらもなければ決めた間隔ごとに、アプリに読み直しを頼む */
 function refresh(wait = (config.refreshSeconds ?? 30) * 1000 - 500) { // 5 秒ごとに見るので、わずかな遅れで次の回へずれないようにする
   const now = performance.now();
   if (route.page === 'notifications') wait = Math.max(wait, 60000); // 回数の上限を確かめていないので、控えめにする
-  if (!config.autoRefresh || !RENEWING.has(route.page) || document.hidden || one('dialog') || one('menu')) return false;
-  if (hovering || one('personCard') || now - touched < 10000 || !getSelection().isCollapsed) return false;
-  if ([...document.querySelectorAll('video')].some(v => !v.paused && !v.muted)) return false;
+  if (!config.autoRefresh || !RENEWING.has(route.page) || document.hidden || isBusyHere()) return false;
   // 下を読んでいる。手を止めて 1 分たつまでは、何も動かさない
   if (glide) return false;
   if (!following) return !config.writing && now - Math.max(driven, touched, stirred) >= 60000 && rise();
@@ -856,7 +883,7 @@ async function selectHome(name, sort) {
   return !!item;
 }
 
-window.komado = { shut, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
+window.komado = { shut, tally, sift: guard(sift), isFree, setConfig: guard(setConfig), paint: guard(paper => { config.paper = paper; paint(); return true; }), navigate, open, canPull, hold: on => { config.writing = on; return true; }, renew, refresh, selectTab, openLists: quietly(openLists), selectHome: quietly(selectHome), disable };
 Promise.resolve(send('hello')).then(guard(reply => {
   if (!reply) return;
   sheet.replaceSync(reply.css);
@@ -877,7 +904,7 @@ Promise.resolve(send('hello')).then(guard(reply => {
   addEventListener('webkitmouseforcewillbegin', onPress, true);
   addEventListener('webkitmouseforcedown', onDeepPress, true);
   setConfig(reply.config);
-  refresher = setInterval(guard(() => refresh()), 5000);
+  refresher = setInterval(guard(() => { tally(); refresh(); }), 5000);
   watcher.observe(document, { childList: true, subtree: true });
   themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   checkRoute();

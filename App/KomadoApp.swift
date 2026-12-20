@@ -3,6 +3,9 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    func applicationDidFinishLaunching(_ notification: Notification) { NoticeCenter.shared.start() }
+    /// 見に来たので、たまった通知を片づける
+    func applicationDidBecomeActive(_ notification: Notification) { NoticeCenter.shared.clear() }
 }
 
 @main
@@ -65,5 +68,9 @@ private struct AboutButton: View {
 /// 窓は渡された中身を握り続ける。ページを直接渡すと、切り替えても前のページが残る
 private struct RootView: View {
     let accounts: Accounts
-    var body: some View { MainView(deck: accounts.deck, accounts: accounts).id(ObjectIdentifier(accounts.deck)) }
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        MainView(deck: accounts.deck, accounts: accounts).id(ObjectIdentifier(accounts.deck))
+            .onAppear { NoticeCenter.shared.open = { openWindow(id: "main"); NSApp.activate(); accounts.deck.go($0) } }
+    }
 }

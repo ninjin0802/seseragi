@@ -27,6 +27,10 @@ final class Settings {
     var columnLimit: Int { didSet { store.set(columnLimit, forKey: "columnLimit") } }
     /// 左のドックで開いたときに、列を増やすか
     var dockAddsColumns: Bool { didSet { store.set(dockAddsColumns, forKey: "dockAddsColumns") } }
+    /// macOS の通知で知らせる種類
+    var notices: Set<NoticeKind> { didSet { store.set(notices.map(\.rawValue), forKey: "notices") } }
+    /// 通知で macOS の標準の音を鳴らすか
+    var noticeSound: Bool { didSet { store.set(noticeSound, forKey: "noticeSound") } }
     var plainMode: Bool { didSet { store.set(plainMode, forKey: "plainMode") } }
     /// いつも1つ以上ある
     var accounts: [Account] { didSet { store.set(try? JSONEncoder().encode(accounts), forKey: "accounts") } }
@@ -58,6 +62,8 @@ final class Settings {
         let limit = store.object(forKey: "columnLimit") as? Int ?? 5
         columnLimit = Self.columnRange.contains(limit) ? limit : 5
         dockAddsColumns = store.bool(forKey: "dockAddsColumns")
+        notices = store.stringArray(forKey: "notices").map { Set($0.compactMap(NoticeKind.init)) } ?? [.chat, .reply, .repost]
+        noticeSound = store.object(forKey: "noticeSound") as? Bool ?? true
         plainMode = store.bool(forKey: "plainMode")
         var saved = store.data(forKey: "accounts").flatMap { try? JSONDecoder().decode([Account].self, from: $0) } ?? []
         if saved.isEmpty {

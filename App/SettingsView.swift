@@ -22,6 +22,7 @@ struct SettingsView: View {
 private struct GeneralTab: View {
     let browser: Browser
     @State private var name = ""
+    @State private var isDenied = false
 
     var body: some View {
         @Bindable var settings = browser.settings
@@ -51,6 +52,18 @@ private struct GeneralTab: View {
             Toggle("ドックで開いたときに列を増やす", isOn: $settings.dockAddsColumns)
             Toggle("広告を隠す", isOn: $settings.hideAds)
             Toggle("おすすめユーザーとトレンドを隠す", isOn: $settings.hideSuggestions)
+            Section("macOS の通知") {
+                ForEach(NoticeKind.choices, id: \.self) { kind in
+                    Toggle(kind.title, isOn: Binding { settings.notices.contains(kind) } set: { if $0 { settings.notices.insert(kind) } else { settings.notices.remove(kind) } })
+                }
+                Toggle("音を鳴らす", isOn: $settings.noticeSound).disabled(settings.notices.isEmpty)
+                if isDenied {
+                    LabeledContent { Button("macOS の設定を開く") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) } } label: {
+                        Label("macOS で通知が許可されていません", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
+                Text("種類と件数だけを出します。DM のほかの種類は、通知の列が出ているときに見分けます。列がなければ「新しい通知」とだけ出ます。").font(.caption).foregroundStyle(.secondary)
+            }
             if browser.selfPath == nil {
                 TextField("自分の利用者名", text: $name, prompt: Text("ページから分からないときだけ"))
                     .onAppear { name = settings.ownName }
@@ -58,6 +71,8 @@ private struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
+        .task { isDenied = await NoticeCenter.shared.isDenied() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { isDenied = await NoticeCenter.shared.isDenied() } }
     }
 }
 

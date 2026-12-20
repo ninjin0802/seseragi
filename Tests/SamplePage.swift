@@ -74,10 +74,11 @@ final class SampleBrowser: NSObject, WKScriptMessageHandlerWithReply {
         controller.addUserScript(WKUserScript(source: script, injectionTime: script == Browser.script ? .atDocumentStart : .atDocumentEnd, forMainFrameOnly: true, in: world))
     }
 
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard let known = PageMessage(message.body) else { refused += 1; return (nil, "refused") }
+    /// 合図は、ページの呼び出しの返事より先に届く。その順番を守るため、ここは async にしない
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler reply: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard let known = PageMessage(message.body) else { refused += 1; return reply(nil, "refused") }
         messages.append(known)
-        return (known == .hello ? ["config": config, "css": webFile("style", "css"), "chat": webFile("chat", "css")] : nil, nil)
+        reply(known == .hello ? ["config": config, "css": webFile("style", "css"), "chat": webFile("chat", "css")] : nil, nil)
     }
 
     func open(_ url: String, _ html: String) async throws {

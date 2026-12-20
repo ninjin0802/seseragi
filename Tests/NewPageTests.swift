@@ -444,6 +444,42 @@ struct NewPageTests {
         #expect(b.messages.filter { if case .route = $0 { true } else { false } } == [.route(.home, listID: nil)])
     }
 
+    /// 通知の列の上に増えた行だけを、種類だけで知らせる。はじめからある行と、下へ送って出た古い行は知らせない
+    @Test func onlyNewNoticesAreTold() async throws {
+        let b = try await ready("/notifications", New.page([New.notice(1), New.notice(2)]))
+        try await b.js("window.count = () => document.querySelectorAll('#list > li').forEach((e, i) => e.dataset.index = i); count(); document.body.append(document.createElement('i'))")
+        try await Task.sleep(for: .milliseconds(400))
+        let told = { b.messages.compactMap { if case .notices(let kinds) = $0 { kinds } else { nil } } }
+        #expect(told().isEmpty)
+        try await b.js("const old = document.querySelector('#list > li').cloneNode(true); old.dataset.key = 'notification-9'; document.querySelector('#list').append(old); count()")
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(told().isEmpty)
+        try await b.js("""
+        const add = (key, inside) => { const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-' + key; if (inside) e.innerHTML = inside; document.querySelector('#list').prepend(e); return e; };
+        add('a').querySelector('svg').dataset.icon = 'icon-heart-fill'; add('b').querySelector('svg').dataset.icon = 'icon-repost-fill'; add('c', post); count();
+        """, ["post": New.post(3)])
+        for _ in 0..<50 where told().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(told() == [[.reply, .repost, .like]])
+        // 見ていた行が全部押し出されるほど、まとめて届いたとき
+        try await b.js("[...document.querySelectorAll('#list > li')].forEach((e, i) => e.dataset.key = 'notification-z' + i)")
+        #expect(try await b.js("return window.komado.sift()") as? Bool == true)
+        #expect(told().map(\.count) == [3, 6])
+        // 上に別の行があっても、いちばん上と分かる
+        try await b.js("const e = document.querySelector('#list > li').cloneNode(true); e.dataset.key = 'notification-y'; const tip = document.createElement('li'); tip.dataset.key = 'promoted-1'; document.querySelector('#list').prepend(tip, e); count()")
+        #expect(try await b.js("return window.komado.sift()") as? Bool == true)
+        #expect(told().map(\.count) == [3, 6, 1])
+        // 「@ツイート」のタブでは見分けられない。アプリは件数だけを知らせる
+        #expect(try await b.js("history.pushState(null, '', '/notifications/mentions'); return window.komado.sift()") as? Bool == false)
+    }
+
+    @Test func unreadCountsComeFromTheMenu() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("const a = document.querySelector('nav a[href=\"/notifications\"]'); a.setAttribute('aria-label', '通知（未読のお知らせ1,203件）'); a.insertAdjacentHTML('afterend', '<a href=\"/i/chat\" aria-label=チャット></a>'); window.komado.tally(); window.komado.tally(0)")
+        #expect(!b.messages.contains { if case .unread = $0 { true } else { false } }) // 2 回続けて同じになるまで送らない
+        try await b.js("window.komado.tally(0)")
+        #expect(b.messages.filter { if case .unread = $0 { true } else { false } } == [.unread(notices: 1203, chats: 0)])
+    }
+
     /// 取り直して戻った直後は、見出しの帯だけが先に出て、タブと一覧はあとから入る
     @Test(arguments: ["/notifications", "/sample_user_1/followers", "/sample_user_1"])
     func listArrivingAfterTheBarIsNeverHidden(path: String) async throws {

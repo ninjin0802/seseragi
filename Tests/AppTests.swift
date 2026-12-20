@@ -59,10 +59,29 @@ struct AppTests {
                           ["type": "selfLinks", "profile": "/a/../b"], ["type": "selfLinks", "profile": "//evil.example"],
                           ["type": "listName", "listId": "1", "name": String(repeating: "a", count: 201)],
                           ["type": "home", "tab": "other", "names": ["a"], "index": 1], ["type": "home", "tab": "other", "names": [String](), "index": -2],
-                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "stats", "ads": -1, "mutes": 0],
+                          ["type": "theme", "dark": "yes"], ["type": "viewing"], ["type": "viewing", "on": "yes"], ["type": "unread", "notices": -1, "chats": 0], ["type": "notices", "kinds": ["evil"]], ["type": "stats", "ads": -1, "mutes": 0],
                           ["type": "health", "groups": ["ads": "evil"], "missing": [String]()]] as [Any] {
             #expect(PageMessage(body) == nil)
         }
+    }
+
+    /// 開く前からあった未読と、読んで減った分は知らせない
+    @Test func onlyNewUnreadIsCounted() {
+        var unread = Unread()
+        var chats: [Int] = [], waiting: [Int] = []
+        for (n, c) in [(5, 1), (7, 1), (8, 1), (1, 1), (0, 0), (1, 2)] { chats.append(unread.update(notices: n, chats: c)); waiting.append(unread.waiting) }
+        #expect(chats == [0, 0, 0, 0, 0, 2] && waiting == [0, 2, 3, 1, 0, 1])
+        unread.told()
+        #expect(unread.waiting == 0)
+        #expect(noticeText([.repost, .reply, .repost, .like, .other], chosen: [.chat, .reply, .repost]) == "返信・メンション 1 件、リポスト 2 件")
+        #expect(noticeText([.like, .other], chosen: [.reply]) == nil)
+    }
+
+    @Test func bookmarksAreAStartPage() {
+        for path in ["/i/bookmarks", "/i/history", "/i/history/likes"] {
+            #expect(Column(kind: .bookmarks).starts(at: path, own: nil) && !needsBack(.people, path: path, own: nil))
+        }
+        #expect(needsBack(.people, path: "/sample_user_1/followers", own: nil) && !isBookmarks("/i/historyx"))
     }
 
     private func folder() throws -> URL {
@@ -285,7 +304,7 @@ struct AppTests {
         for file in ["SamplePage.swift", "NewSample.swift"] {
             let text = try String(contentsOf: dir.appending(path: file), encoding: .utf8)
             #expect(!text.contains("twimg" + ".com") && !text.contains("t.co" + "/"))
-            let pages: Set<Substring> = ["home", "explore", "notifications", "search", "i", "testable", "discardableResult"]
+            let pages: Set<Substring> = ["home", "explore", "notifications", "search", "i", "testable", "discardableResult", "escaping", "MainActor", "Sendable"]
             for match in text.matches(of: /(?:href=["']\/|@)(\w+)/) where !pages.contains(match.1) { #expect(match.1.hasPrefix("sample_user_"), "\(match.1)") }
         }
     }
