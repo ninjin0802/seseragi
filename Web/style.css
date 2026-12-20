@@ -210,7 +210,7 @@
 
 /* X の知らせと、読み込み中の印 */
 [data-app-on] [data-app-toast], [data-app-on] [data-app-toast] > * { border-radius: 99px !important }
-[data-app-on] [data-app-toast] { background: color-mix(in srgb, Canvas 86%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 4px 16px rgb(0 0 0 / .18) !important }
+[data-app-on] [data-app-toast] { background: color-mix(in srgb, var(--app-card) 86%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 4px 16px rgb(0 0 0 / .18) !important }
 [data-app-on] [data-app-toast] * { font: 500 12px/18px system-ui, "Hiragino Sans", sans-serif !important; color: CanvasText !important }
 [data-app-on] [data-app-spin] circle { stroke: var(--app-sub) !important }
 
@@ -259,7 +259,7 @@
 /* X のメニュー。置き場所は main.js が決める */
 [data-app-on] [data-app-popup] {
   width: max-content !important; min-width: 120px !important; max-width: 280px !important; padding: 5px !important; box-sizing: border-box;
-  background: color-mix(in srgb, Canvas 82%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
+  background: color-mix(in srgb, var(--app-card) 92%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
   box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 8px 24px rgb(0 0 0 / .2) !important;
 }
 [data-app-on] [data-app-below] { position: fixed !important; inset: var(--app-edge) var(--app-right) auto var(--app-left) !important }
@@ -272,7 +272,7 @@
 
 /* 検索の候補 */
 [data-app-on] [data-app-pick] {
-  margin-top: 5px !important; padding: 5px !important; background: color-mix(in srgb, Canvas 88%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
+  margin-top: 5px !important; padding: 5px !important; background: color-mix(in srgb, var(--app-card) 92%, transparent) !important; backdrop-filter: blur(24px) saturate(1.8); border-radius: 12px !important;
   box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 22%, transparent), 0 8px 24px rgb(0 0 0 / .2) !important;
 }
 [data-app-on] [data-app-options], [data-app-on] [data-app-options] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important; border-color: transparent !important }
@@ -364,7 +364,7 @@
 [data-app-now][data-app-on] [data-app-deeds2] { position: static !important; display: flex; gap: 6px !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important }
 [data-app-now][data-app-on] [data-app-deed] { position: relative; top: -36px; z-index: 2; min-width: 28px !important; height: 28px !important; min-height: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 99px !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 18%, transparent), 0 1px 4px rgb(0 0 0 / .18) !important }
 [data-app-now][data-app-on] [data-app-deed]:has(svg) { width: 28px !important; padding: 0 7px !important }
-[data-app-now][data-app-on] [data-app-deed] { background: color-mix(in srgb, Canvas 82%, transparent) !important; backdrop-filter: blur(16px) saturate(1.8) }
+[data-app-now][data-app-on] [data-app-deed] { background: color-mix(in srgb, var(--app-card) 82%, transparent) !important; backdrop-filter: blur(16px) saturate(1.8) }
 [data-app-now][data-app-on] [data-app-deed] * { font-size: 12px !important; font-weight: 600 !important }
 [data-app-now][data-app-on] [data-app-face3] { left: 20px !important; top: -22px !important; width: 68px !important; height: 68px !important; min-width: 0 !important; min-height: 0 !important; border-radius: 18px !important; overflow: hidden; background: var(--app-paper) !important; padding: 3px !important; box-sizing: border-box }
 [data-app-now][data-app-on] [data-app-face3] :is(div, img) { width: 100% !important; height: 100% !important; border-radius: 15px !important; clip-path: none !important }
@@ -419,6 +419,8 @@
 [data-app-now][data-app-on] [data-app-vcard2] [data-app-stats2] > * { margin: 0 !important; padding: 6px 10px }
 /* 共通のフォロワー */
 [data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]), [data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]) * { font-size: 11px !important; line-height: 15px !important; color: var(--app-sub) !important }
+/* 読み込み中の骨組みの上を走る白い光。色のある背景では白い箱に見える */
+:is([data-app-on], [data-app-bare]) [class*="x-skeleton-shimmer"]::after { background-image: none !important }
 /* 写真と動画の拡大。黒い幕をやめ、一覧をすりガラスで奥へ下げて、写真だけを浮かべる */
 [data-app-now][data-app-on] [data-app-viewer] { background: color-mix(in srgb, var(--app-paper) 78%, transparent) !important; backdrop-filter: blur(30px) saturate(1.6) !important }
 [data-app-now][data-app-on] [data-app-stage] { flex: none !important; height: 100% !important }
