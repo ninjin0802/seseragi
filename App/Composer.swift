@@ -54,19 +54,20 @@ final class Composer: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func open(replyTo id: String?, zoom: Double, card: [String]) {
+    func open(replyTo id: String?, quote: String? = nil, zoom: Double, card: [String]) {
         let last = work
         last?.cancel()
         sleeps(false)
         isReady = false
         asks = false
-        height = id == nil ? Self.low : 210
+        height = id == nil && quote == nil ? Self.low : 210
         webView.pageZoom = zoom
         let asked = Date.now
         work = Task { [weak self] in
             await last?.value // 前の移動の残りと重ねない
             if Task.isCancelled { return }
-            await self?.move(to: id.map { "/intent/tweet?in_reply_to=" + $0 } ?? Self.blank)
+            // 引用は、X 自身がメニューの「引用」で使う画面
+            await self?.move(to: id.map { "/intent/tweet?in_reply_to=" + $0 } ?? quote.map { "/compose/post?quote_tweet_id=" + $0 } ?? Self.blank)
             if Task.isCancelled { return }
             _ = await self?.ask("paint", argument: card)
             _ = await self?.ask("dress", 0.0)

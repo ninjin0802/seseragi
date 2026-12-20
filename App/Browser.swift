@@ -276,6 +276,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
             if new != .forYou { asksTab = false }
             if !askedTab, new != .unknown { askedTab = true; asksTab = new == .forYou }
         case .compose(let id): compose(replyTo: id)
+        case .quote(let id): deck?.compose(quote: id)
         case .peek(let name?, let box): showPeek(name, box)
         case .peek(nil, _): leavePeek()
         case .refresh(let quick): autoReload(quick: quick)

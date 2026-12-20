@@ -16,6 +16,8 @@ function dressNew() {
   const quoted = one('spot', form)?.parentElement.parentElement;
   root.toggleAttribute('data-app-reply', !!quoted);
   mark(box, 'box'); mark(form, 'form'); mark(quoted, 'quoted');
+  // 引用する投稿は入力欄の下（仕様 6.4）
+  all('quoteCard', form).filter(e => one('draft', form)?.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).forEach(e => mark(e, 'quotecard'));
   mark(one('closeCompose', box), 'closecompose');
   mark(one('drafts', box), 'drafts');
   mark(one('closeCompose', box)?.closest('[data-slot]:not(button)'), 'head');
@@ -120,17 +122,21 @@ async function go(path) {
   if (isNew()) {
     const until = async done => { for (const end = performance.now() + 1500; !done() && performance.now() < end;) await new Promise(r => setTimeout(r, 10)); return done(); };
     // 新しい版は開いたままの札を使い回し、返信先を替えない。一度ホームへ戻して閉じてから開く
-    const isReply = /in_reply_to=/.test(path), quoted = () => !!one('spot', one('composeBox'));
-    // 返信先の番号は、札のどこにも出ない。返信から別の返信へは、空の札で前の相手が消えたのを見てから移る
-    if (isReply && one('composeBox') && quoted() && !await go('/compose/post')) return false;
-    const box = one('composeBox'), stale = box && quoted();
+    const isReply = /in_reply_to=/.test(path), isQuote = /quote_tweet_id=/.test(path);
+    // 返信先は入力欄の上に、引用は下に出る。それぞれの中にあるものは数えない
+    const side = (name, bit) => all(name, one('composeBox') ?? undefined).some(e => one('draft')?.compareDocumentPosition(e) & bit);
+    const replying = () => side('spot', Node.DOCUMENT_POSITION_PRECEDING), quoting = () => side('quoteCard', Node.DOCUMENT_POSITION_FOLLOWING);
+    const shown = () => replying() || quoting();
+    // 返信先と引用の番号は、札のどこにも出ない。別の相手へは、空の札で前のものが消えたのを見てから移る
+    if ((isReply || isQuote) && one('composeBox') && shown() && !await go('/compose/post')) return false;
+    const box = one('composeBox'), stale = box && shown();
     if (box) visit('/home');
     if (!await until(() => !one('composeBox'))) return false;
     // X は、閉じてから少したつまで前の返信先を覚えている【確認済：2026-12-20。100 ms で足りた】
     if (stale) await new Promise(r => setTimeout(r, 150));
     visit(path);
     // 返信先が違うまま書かせない。合わなければ、アプリが丸ごと読み直す
-    return until(() => !!one('draft') && quoted() === isReply);
+    return until(() => !!one('draft') && replying() === isReply && quoting() === isQuote);
   }
   left = one('draft');
   visit(path);

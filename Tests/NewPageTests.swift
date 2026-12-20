@@ -442,6 +442,62 @@ struct NewPageTests {
         #expect(b.messages.contains(.compose(replyTo: "1000000000000000002")))
     }
 
+    /// X のリポストのボタンをまねる。メニューはマウスを押したときと、キーボードのクリックで開く。作り物の 2 つの項目は、押されたら名前を残して閉じる
+    private let reposting = """
+    const button = document.querySelectorAll('[data-engagement-action=retweet] button')[0];
+    button.id = 'rt'; window.done = []; window.quiet = null;
+    const open = () => {
+      if (document.querySelector('[role=menu]')) return;
+      document.body.insertAdjacentHTML('beforeend', `<div role=menu aria-labelledby=rt><div role=menuitem id=rp>${icons ? '<svg><use href="#icon-repost"></use></svg>' : ''}リポスト</div><div role=menuitem id=qt>${icons ? '<svg data-icon=icon-edit-line></svg>' : ''}引用</div></div>`);
+      const menu = document.querySelector('[role=menu]');
+      menu.querySelectorAll('[role=menuitem]').forEach(e => e.onclick = () => { done.push(e.id); window.quiet = menu.hasAttribute('data-app-quiet'); menu.remove(); });
+    };
+    button.addEventListener('mousedown', open);
+    button.addEventListener('click', e => { if (!e.detail) open(); });
+    const o = { bubbles: true, cancelable: true, button: 0, detail };
+    button.dispatchEvent(new MouseEvent('mousedown', o));
+    await new Promise(r => setTimeout(r, hold));
+    button.dispatchEvent(new MouseEvent('mouseup', o)); button.dispatchEvent(new MouseEvent('click', o));
+    await new Promise(r => setTimeout(r, 300));
+    const menu = document.querySelector('[role=menu]');
+    return [done.join(), window.quiet, !!menu, !!menu?.hasAttribute('data-app-quiet')]
+    """
+
+    /// クリックはすぐリポスト。メニューは見せない（仕様 6.5・1.3）
+    @Test func clickingRepostRepostsAtOnce() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let r = try await b.js(reposting, ["icons": true, "detail": 1, "hold": 0]) as? [Any]
+        #expect(r?[0] as? String == "rp")
+        #expect(r?[1] as? Bool == true)
+        #expect(r?[2] as? Bool == false)
+    }
+
+    /// キーボードからのクリックと、見分けられないメニューでは、何も押さずにメニューを見せる
+    @Test(arguments: [(true, 0), (false, 1)])
+    func repostMenuStaysWhenUnsure(icons: Bool, detail: Int) async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let r = try await b.js(reposting, ["icons": icons, "detail": detail, "hold": 0]) as? [Any]
+        #expect(r?[0] as? String == "")
+        #expect(r?[2] as? Bool == true)
+        #expect(r?[3] as? Bool == false)
+    }
+
+    /// 長押しは引用。何も押さず、書き込み欄に任せる
+    @Test func holdingRepostQuotes() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        let r = try await b.js(reposting, ["icons": true, "detail": 1, "hold": 650]) as? [Any]
+        #expect(r?[0] as? String == "")
+        #expect(r?[2] as? Bool == false)
+        #expect(b.messages.contains(.quote("1000000000000000001")))
+    }
+
+    /// アイコンに乗ったまま窓を離れても、片づけを待たせない（仕様 6.17）
+    @Test func staleHoverDoesNotBlockTidying() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.querySelector('[data-anchor-to-hovered-child] img').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        #expect(try await b.js("return window.komado.isResting(0)") as? Bool == true)
+    }
+
     private let quoting = "<div data-slot=embedded-tweet-frame><a href='/sample_user_5/status/1000000000000000099'>引用</a></div>"
 
     /// 引用された投稿ではなく、開いている投稿へ返信する
@@ -945,6 +1001,29 @@ struct NewPageTests {
         if opens { #expect(try await b.js("return document.querySelector('#quoted a').getAttribute('href')") as? String == "/sample_user_1/status/2") }
         #expect(try await b.js("return await window.komado.go('/compose/post')") as? Bool == opens)
         if opens { #expect(try await b.count("[role=dialog] [data-post-avatar]") == 0) }
+    }
+
+    /// 引用も同じ欄で書く。前の返信先や引用を残さない（仕様 6.4）
+    @Test func quotingMovesInsideWithoutLeftovers() async throws {
+        let b = try await writing(New.compose())
+        try await b.js("""
+        const sheet = document.querySelector('[role=dialog]');
+        addEventListener('popstate', () => {
+          if (location.pathname === '/home') { sheet.remove(); return; }
+          sheet.querySelectorAll('#spot, article').forEach(e => e.remove());
+          const reply = /in_reply_to=(\\d+)/.exec(location.search)?.[1], quote = /quote_tweet_id=(\\d+)/.exec(location.search)?.[1];
+          if (reply) sheet.querySelector('form').insertAdjacentHTML('afterbegin', `<div id=spot><div><div data-post-avatar></div></div><article>引用のある返信先</article></div>`);
+          if (quote) sheet.querySelector('#line').insertAdjacentHTML('afterend', `<article><div data-post-avatar></div><a href="/sample_user_1/status/${quote}">引用</a></article>`);
+          document.body.append(sheet);
+        });
+        """)
+        let state = "return [document.querySelectorAll('#spot').length, document.querySelectorAll('#line ~ article').length]"
+        for (path, want) in [("/compose/post?quote_tweet_id=5", [0, 1]), ("/intent/tweet?in_reply_to=2", [1, 0]), ("/compose/post?quote_tweet_id=6", [0, 1]), ("/compose/post", [0, 0])] {
+            #expect(try await b.js("return await window.komado.go(p)", ["p": path]) as? Bool == true)
+            #expect(try await b.js(state) as? [Int] == want)
+            _ = try await b.js("return window.komado.dress()")
+            #expect(try await b.count("[data-app-quotecard]") == want[1])
+        }
     }
 
     @Test func composerPartsAreFound() async throws {

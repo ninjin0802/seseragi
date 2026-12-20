@@ -42,6 +42,9 @@ const MARKERS = {
   showMore: { css: '[data-testid="tweet-text-show-more-link"]', checked: '2026-12-19' },
   context: { now: '[id$="-social"]', css: '[data-testid="socialContext"]', checked: '2026-12-19' },
   menu: { css: '[role="menu"]', checked: '2026-12-19' },
+  // リポストのボタンと、そのメニューの「リポスト」（済みなら取り消し）。「引用」は記号が違う（仕様 1.3）。古い版の印は本物で見ていない
+  repost: { now: '[data-engagement-action="retweet"] button', css: '[data-testid="retweet"], [data-testid="unretweet"]', checked: '2026-12-21' },
+  repostItem: { now: '[role="menuitem"]:has(use[href="#icon-repost"], svg[data-icon="icon-repost"])', css: '[data-testid="retweetConfirm"], [data-testid="unretweetConfirm"], [data-testid="unrepostConfirm"]', checked: '2026-12-21' },
   menuItem: { now: '[role="menu"] [role^="menuitem"]', css: '[role="menu"] [role="menuitem"]', checked: '2026-12-20' },
   back: { now: 'main button:has(> * > svg[data-icon="icon-chevron-left-md"], svg[data-icon="icon-chevron-left-md"])', css: '[data-testid="primaryColumn"] [data-testid="app-bar-back"]', checked: null },
   pill: { now: '[data-top-chrome-follow]', css: '[data-testid="pillLabel"]', checked: '2026-12-19' },
@@ -76,6 +79,8 @@ const MARKERS = {
   suggestMore: { css: 'a[href^="/i/connect_people"]', checked: null },
   // 新しい版の書き込み欄の入れ物と、道具の 1 つずつ
   composeBox: { css: '[role="dialog"][data-composer]', checked: '2026-12-20' },
+  // 書き込み欄で引用する投稿。入力欄の下に出る（返信先は上）。古い版は本物で見ていない
+  quoteCard: { now: 'article', css: '[data-testid="tweet"], div[role="link"]', checked: '2026-12-21' },
   composeCount: { css: '[role="progressbar"]', checked: '2026-12-20' },
   composeUpsell: { css: 'a[href^="/i/premium_sign_up"]', checked: '2026-12-20' },
   composeSpare: { css: '[data-truncator]', checked: '2026-12-20' },
