@@ -42,6 +42,9 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     private(set) var stopped = false
     /// 自動更新の間だけ重ねる、直前の画面の写し。メモリにだけ持つ
     private(set) var cover: NSImage?
+    @ObservationIgnored private var renewal = Renewal()
+    /// 取り直しを始めた画面。リスト一覧なら nil。途中で打ち切られたら、戻れるように残す
+    @ObservationIgnored private var renewing: URL?
     /// ページを丸ごと読み込んでいて、まだ一覧が出ていない。X の起動画面を見せないために使う（仕様 6.1）
     private(set) var isStarting: Bool
     @ObservationIgnored private var startTask: Task<Void, Never>?
@@ -100,7 +103,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         webView = view
         super.init()
         view.mayPull = { [weak self] in
-            guard let self, cover == nil, peekBox == nil, !isStarting, !isPulling, page != .lists else { return false }
+            guard let self, renewal.step == .idle, peekBox == nil, !isStarting, !isPulling, page != .lists else { return false }
             return await call("return window.komado?.canPull()") as? Bool == true
         }
         view.pulled = { [weak self] in self?.pull = $0 }
@@ -152,7 +155,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
     }
 
     var config: [String: Any] {
-        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": settings.refreshSeconds, "hideSuggestions": settings.hideSuggestions, "wall": settings.backdrop == .photo, "paper": paper, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
+        ["hideAds": settings.hideAds, "autoRefresh": settings.autoRefresh, "writing": composer != nil, "place": column.kind.rawValue, "refreshSeconds": Renewal.pace(settings.refreshSeconds, columns: deck?.columns.count ?? 1), "hideSuggestions": settings.hideSuggestions, "wall": settings.backdrop == .photo, "paper": paper, "ownName": settings.ownName, "face": settings.account.faceURL ?? "",
          "mutes": mutes.rules.filter { $0.stopped == nil && !$0.isExpired() }.map(\.payload)]
     }
 
@@ -237,7 +240,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         case .peek(let name?, let box): showPeek(name, box)
         case .peek(nil, _): leavePeek()
         case .refresh: autoReload()
-        case .shown: Task { try? await Task.sleep(for: .milliseconds(400)); cover = nil; isStarting = false; if wantsLists { wantsLists = false; go(.lists) }; await deck?.prepareDesk() }
+        case .shown: Task { [stamp = renewal.stamp, startTask] in try? await Task.sleep(for: .milliseconds(400)); advance(.done, stamp); if startTask == self.startTask { isStarting = false }; if wantsLists { wantsLists = false; go(.lists) }; await deck?.prepareDesk() }
         case .health(let groups, let names):
             health = groups
             missing = names
@@ -281,11 +284,11 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         stopped = false
         loadError = nil
         // リスト一覧だけは、直接読み込むと X が起動画面のまま止まる（仕様 6.3）
-        if webView.url == nil { start() } else if page == .lists { load("/home") } else { webView.reload() }
+        if webView.url == nil { start() } else if page == .lists { load("/home") } else if let home = Renewal.wayBack(from: webView.url, to: renewing) { webView.load(URLRequest(url: home)) } else { webView.reload() }
     }
 
     private func autoReload() {
-        guard cover == nil, peekBox == nil, restUntil < .now else { return }
+        guard renewal.step == .idle, peekBox == nil, restUntil < .now else { return }
         // 省電力モードでは 2 分に 1 回まで
         if ProcessInfo.processInfo.isLowPowerModeEnabled { restUntil = .now + 110 }
         Task { await renew() }
@@ -293,27 +296,47 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 
     /// 引っ張って離した。利用者の操作なので、自動更新が休んでいても行う
     private func pullDown() {
-        guard cover == nil, !isPulling else { return }
+        guard renewal.step == .idle else { return }
         isPulling = true
-        Task { await renew(); isPulling = false }
+        Task { await renew() }
     }
 
     /// 途中を見せないよう、今の画面の写しを重ねてから一覧を取り直す（仕様 6.4）
     private func renew() async {
-        guard let image = try? await webView.takeSnapshot(configuration: nil) else { return }
-        let here = page == .lists ? nil : webView.url
+        guard renewal.begin() else { return }
+        watch()
+        var stamp = renewal.stamp
+        let image = try? await webView.takeSnapshot(configuration: nil)
+        guard advance(image == nil ? .failed : .covered, stamp), let image else { return }
         cover = image
-        if await call("return window.komado?.renew()") as? Bool == true {
-            if cover === image { cover = nil }
-            return
+        stamp = renewal.stamp
+        renewing = page == .lists ? nil : webView.url
+        advance(await call("return window.komado?.renew()") as? Bool == true ? .done : .failed, stamp)
+    }
+
+    /// 取り直しを進め、その段階に要ることをする
+    @discardableResult
+    private func advance(_ event: Renewal.Event, _ stamp: Int) -> Bool {
+        guard renewal.on(event, stamp) else { return false }
+        if renewal.step == .idle { cover = nil; isPulling = false }
+        if event == .done { renewing = nil }
+        if renewal.step == .reloading {
+            // 投稿が出なかった。負担を重ねないよう 5 分休む
+            restUntil = .now + 300
+            // 途中の何もない画面にいるかもしれないので、読み直さずに、元の画面を開く
+            if let renewing { webView.load(URLRequest(url: renewing)) } else { load("/home") }
         }
-        // 投稿が出なかった。負担を重ねないよう 5 分休む
-        restUntil = .now + 300
-        // 途中の何もない画面にいるかもしれないので、読み直さずに、元の画面を開く
-        if let here { webView.load(URLRequest(url: here)) } else { load("/home") }
-        let end = Date.now + 10
-        while cover === image, .now < end { try? await Task.sleep(for: .milliseconds(100)) }
-        if cover === image { cover = nil }
+        watch()
+        return true
+    }
+
+    /// 何も起きなくても、覆いを残さない
+    private func watch() {
+        guard let limit = renewal.limit else { return }
+        Task { [weak self, stamp = renewal.stamp] in
+            try? await Task.sleep(for: .seconds(limit), clock: .suspending) // Mac が眠っている間は数えない
+            self?.advance(.expired, stamp)
+        }
     }
 
     /// 素の表示の入り切りを反映する
@@ -438,6 +461,8 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         loadError = nil
         stopped = false
         sort = nil
+        // 取り直しの途中で、利用者が読み直した
+        if renewal.step != .reloading { advance(.stopped, renewal.stamp) }
         startTask?.cancel()
         isStarting = !settings.plainMode && !isReturning && cover == nil
         startTask = Task {
@@ -451,7 +476,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
         // 102 は自分で移動を止めたとき、-999 は読み込みが重なったとき
         guard code != 102, code != NSURLErrorCancelled else { return }
         // 自動更新の失敗では、今の一覧を残して次を待つ
-        if cover != nil { cover = nil; return }
+        if advance(.stopped, renewal.stamp) { return }
         isStarting = false
         loadError = code
         log.error("load failed \(code)")
@@ -459,6 +484,7 @@ final class Browser: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate,
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         log.error("web content process terminated")
+        advance(.stopped, renewal.stamp)
         // 1回だけ自動で読み直す。5分以内にまた止まったら利用者に任せる
         if lastCrash.timeIntervalSinceNow < -300 { lastCrash = .now; reload() } else { stopped = true }
     }
