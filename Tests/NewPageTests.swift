@@ -529,6 +529,30 @@ struct NewPageTests {
         #expect(peeks(b) == [])
     }
 
+    /// 人物の札。X の部品は残し、並びと見た目だけを変える
+    @Test func thePersonCardIsOurs() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        for (html, cover) in [(New.card(), ["banner"]), (New.card(banner: false, follow: "フォロー"), [])] {
+            try await b.js("document.querySelector('[data-base-ui-portal]')?.remove(); document.body.insertAdjacentHTML('beforeend', html)", ["html": html])
+            for _ in 0..<60 where try await b.count("[data-app-vcard2]") == 0 { try await Task.sleep(for: .milliseconds(50)) }
+            for (name, ids) in [("vcard2", ["card"]), ("vcover", cover), ("vbody", ["cardbody"]), ("vtop", ["cardtop"]), ("vface", ["cardface"]), ("vnames", ["cardnames"]), ("vabout", ["cardabout"]), ("deed", ["dm", "follow"])] {
+                #expect(try await b.marked(name) == ids, "\(name)")
+            }
+            #expect(try await b.js("return ['dm', 'follow', 'mutual', 'cardcounts', 'brief'].map(id => document.getElementById(id).offsetHeight > 0)") as? [Bool] == [true, true, true, true, false])
+            // 名前はアイコンの横。ボタンは名前に重ならない
+            #expect(try await b.js("const at = id => document.getElementById(id).getBoundingClientRect(); return at('cardnames').left >= at('cardface').right && at('follow').bottom <= at('cardnames').top + 5 && at('follow').right <= at('card').right") as? Bool == true)
+        }
+        #expect(try await b.js("return document.querySelector('#follow').hasAttribute('data-app-solid')") as? Bool == true)
+    }
+
+    /// 中身がまだの札や、ほかの板には触らない
+    @Test func otherPanelsAreLeftAlone() async throws {
+        let b = try await ready("/home", New.page([New.tweet(0)]))
+        try await b.js("document.body.insertAdjacentHTML('beforeend', '<div data-base-ui-portal><div data-open data-side=bottom><div data-base-ui-focusable><div><div><a href=\"/sample_user_3\"><img></a></div></div></div></div></div>')")
+        try await b.settle()
+        #expect(try await b.count("[data-app-vcard2], [data-app-vbody]") == 0)
+    }
+
     @Test func theProfileCardHidesOnlyWhileThePostsAreShown() async throws {
         let b = try await ready("/home", New.page([New.tweet(0)]))
         try await b.js("document.body.insertAdjacentHTML('beforeend', '<div data-base-ui-portal><div data-open data-side=bottom role=presentation><div id=theirs data-open data-side=bottom data-base-ui-focusable>人物</div></div></div>')")
@@ -590,6 +614,34 @@ struct NewPageTests {
         }
         #expect(try await b.count("[data-app-fresh]") == 1)
         #expect(try await b.count("[data-app-reply]") == 0)
+    }
+
+    /// 道具はよく使う 3 つと、残りを開く X の「もっと見る」だけ。少なければ全部を並べる
+    @Test func onlyTheMainToolsAreShown() async throws {
+        let seen = "return [...document.querySelectorAll('#tools > *')].filter(e => e.offsetWidth).map(e => e.id)"
+        #expect(try await writing(New.compose(tools: 7)).js(seen) as? [String] == ["tool1", "tool2", "tool3", "more3"])
+        #expect(try await writing(New.compose()).js(seen) as? [String] == ["tool1", "tool2"])
+    }
+
+    @Test func composerTakesTheBackdrop() async throws {
+        let b = try await writing(New.compose()), ask = "return getComputedStyle(document.querySelector('[data-composer]')).backgroundColor"
+        #expect(try await b.js(ask) as? String == "rgb(255, 255, 255)")
+        _ = try await b.js("return window.komado.paint(['rgb(230 240 250)', 'rgb(20 30 40)'])")
+        #expect(try await b.js(ask) as? String == "rgb(230, 240, 250)")
+        _ = try await b.js("return window.komado.paint([])")
+        #expect(try await b.js(ask) as? String == "rgb(255, 255, 255)")
+    }
+
+    /// 「下書き」は書く前だけ。「もっと見る」のメニューには、その分だけ場所を空ける
+    @Test func draftsAndMenusGetOutOfTheWay() async throws {
+        let shows = "return document.querySelector('#drafts').offsetHeight > 0"
+        let b = try await writing(New.compose().replacing("<textarea>", with: "<textarea placeholder=いまどうしてる>"))
+        #expect(try await b.js(shows) as? Bool == true)
+        let low = try #require(try await b.js("return window.komado.dress()") as? Double)
+        let high = try #require(try await b.js("document.body.insertAdjacentHTML('beforeend', '<div role=menu style=\"position:fixed\"><div role=menuitem>投票</div></div>'); return window.komado.dress()") as? Double)
+        #expect(high > low + 20 && high < 300)
+        _ = try await b.js("document.querySelector('textarea').value = '書きかけ'")
+        #expect(try await b.js(shows) as? Bool == false)
     }
 
     @Test func replyShowsWhoItIsFor() async throws {

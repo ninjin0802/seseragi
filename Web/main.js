@@ -27,7 +27,7 @@ function clearMarks() {
   root.removeAttribute('data-app-veil');
   for (const name of ['hide', 'slim', 'gone', 'post', 'avatar', 'name', 'top', 'bottom', 'text', 'photos', 'actions', 'between', 'time', 'meta', 'dot', 'grow', 'opened', 'context', 'more', 'round', 'caret', 'line', 'column', 'bar', 'pill', 'quiet', 'upsell', 'popup', 'choice', 'below', 'above', 'aside', 'strip', 'tabs', 'tab', 'arrow', 'find', 'slot', 'field', 'tail',
     'note', 'tile', 'faces', 'quoted', 'tap', 'trend', 'melt', 'rank', 'kind', 'word', 'count', 'tools', 'heading', 'cover', 'about', 'portrait', 'deeds', 'title', 'myname', 'stats', 'solid', 'chip', 'person', 'album', 'news', 'plain', 'mini', 'stamp', 'verbs', 'sorts', 'vcard', 'toast', 'spin', 'badge', 'cell', 'editor', 'options', 'pick', 'caption',
-    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk']) {
+    'sheet', 'spot', 'who', 'by', 'title-row', 'lead', 'caret-box', 'media', 'toprow', 'kindicon', 'body', 'person2', 'face2', 'counts', 'opening', 'headline', 'ghost', 'now', 'shelf', 'info', 'face3', 'deeds2', 'deed', 'names', 'stats2', 'stick', 'talk', 'vcard2', 'vcover', 'vbody', 'vtop', 'vrow', 'vface', 'vnames', 'vabout']) {
     for (const e of document.querySelectorAll(`[data-app-${name}]`)) e.removeAttribute(`data-app-${name}`);
   }
 }

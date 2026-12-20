@@ -223,7 +223,7 @@ final class Deck {
             }
             guard !closed, columns.contains(where: { $0 === browser }) else { return }
             let desk = self.desk ?? makeDesk()
-            desk.open(replyTo: id, zoom: settings.pageZoom)
+            desk.open(replyTo: id, zoom: settings.pageZoom, card: [false, true].compactMap { settings.backdrop.card(settings.backdropDepth, dark: $0)?.css })
             browser.composer = desk
         }
     }

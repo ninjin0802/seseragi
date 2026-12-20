@@ -81,14 +81,25 @@ enum New {
     <div id=talk><div><button>フォロー</button><span>フォロー</span></div></div></div>
     """
 
-    /// 書き込みの札。X はホームの上に重ねて出す
-    static func compose(quoted: Bool = false, text: String = "") -> String {
+    /// 名前やアイコンに置くと出る、人物の札【確認済：2026-12-20、本物の並び。ボタン・共通のフォロワー・概要はログイン時だけ】
+    static func card(banner: Bool = true, follow: String = "フォロー中") -> String {
+        """
+        <div data-base-ui-portal><div data-open data-side=bottom role=presentation><div id=card data-open data-side=bottom data-base-ui-focusable style="width:324px"><div>\(banner ? "<div id=banner><img></div>" : "")
+        <div id=cardbody><div id=cardtop><div id=cardrow><div id=cardface style="width:76px;height:76px;margin-top:-26px"><a href="/sample_user_3"><div><img></div></a></div><div><button id=dm><svg></svg></button><button id=follow><span>\(follow)</span></button></div></div>
+        <div id=cardnames><span><a href="/sample_user_3">作り物</a></span><span><a href="/sample_user_3">@sample_user_3</a></span></div></div><div id=cardabout>作り物の紹介</div>
+        <div><div id=cardcounts><a href="/sample_user_3/following"><div><span>1</span><span>フォロー中</span></div></a><a href="/sample_user_3/verified_followers"><div><span>2</span><span>フォロワー</span></div></a></div></div>
+        <a id=mutual href="/sample_user_3/followers_you_follow">共通の人</a><div id=brief><button><svg></svg><span>プロフィールの概要</span></button></div></div></div></div></div></div>
+        """
+    }
+
+    /// 書き込みの札。X はホームの上に重ねて出す。道具は、1 つごとに「もっと見る」（data-truncator）が付く
+    static func compose(quoted: Bool = false, text: String = "", tools: Int = 2) -> String {
         """
         <!doctype html><html data-theme=light><meta charset=utf-8><body style="margin:0"><div data-app-frame><main></main></div>
         <div role=dialog data-composer style="position:fixed;inset:0"><div data-slot=xds-modal-header><button id=close><svg data-icon=icon-close-md></svg></button><button id=drafts>下書き</button></div>
         <div data-slot=xds-modal-body><form>\(quoted ? "<div id=quoted><div><div data-post-avatar></div></div><div>返信先の文</div></div>" : "")
         <div id=line><div><img></div><div><textarea>\(text)</textarea></div></div>
-        <div id=foot style="display:flex"><div style="display:flex"><div id=tools><div data-truncated-item><button><svg></svg></button></div><div data-truncated-item><button><svg></svg></button></div></div></div><div id=finish style="display:flex"><button id=more><svg></svg></button><button id=send>投稿する</button></div></div></form></div></div>
+        <div id=foot style="display:flex"><div style="display:flex"><div id=tools>\((1...tools).map { "<div data-truncator=\($0 - 1) id=more\($0 - 1)><button><svg></svg></button></div><div data-truncated-item=\($0) id=tool\($0)><button><svg></svg></button></div>" }.joined())</div></div><div id=finish style="display:flex"><button id=more><svg></svg></button><button id=send>投稿する</button></div></div></form></div></div>
         """
     }
     static func ask(_ first: String = "保存") -> String { "<div id=ask><div role=dialog data-nested><button>\(first)</button><button>破棄</button></div></div>" }

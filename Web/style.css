@@ -381,3 +381,39 @@
 [data-app-now][data-app-on] [data-app-talk] { padding: 0 14px 8px 12px !important; gap: 6px !important }
 [data-app-now][data-app-on] [data-app-talk] > * { flex: 1 1 0; justify-content: center }
 [data-app-now][data-app-on] [data-app-talk] [data-app-chip] { width: 100% !important; height: 28px !important }
+/* 人物の札。プロフィールの上の部分と同じ並びを、小さくしたもの。紙の色の割合は Backdrop.card と同じ */
+[data-app-now][data-app-on] [data-app-vcard2] {
+  --app-card: color-mix(in srgb, var(--app-paper) 45%, white); box-sizing: border-box; padding: 6px !important; border: 0 !important; border-radius: 18px !important; overflow: hidden !important;
+  background: var(--app-card) !important; box-shadow: 0 0 0 .5px color-mix(in srgb, CanvasText 20%, transparent), 0 10px 30px rgb(0 0 0 / .18) !important;
+}
+[data-app-now][data-app-on][data-app-dark] [data-app-vcard2] { --app-card: color-mix(in srgb, var(--app-paper) 92%, white) }
+[data-app-now][data-app-on] [data-app-vcard2] div { background-color: transparent !important }
+[data-app-now][data-app-on] [data-app-vcard2] > :has([data-app-vbody]) { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important }
+[data-app-now][data-app-on] [data-app-vcard2], [data-app-now][data-app-on] [data-app-vcard2] * { font-family: system-ui, "Hiragino Sans", sans-serif !important; font-size: 13px !important; line-height: 18px !important }
+[data-app-now][data-app-on] [data-app-vcard2] svg { width: 14px !important; height: 14px !important }
+[data-app-now][data-app-on] [data-app-vcover], [data-app-now][data-app-on] [data-app-vcover] :is(div, img) { width: 100% !important; height: 84px !important; aspect-ratio: auto !important; object-fit: cover }
+[data-app-now][data-app-on] [data-app-vcover] { border-radius: 12px !important; overflow: hidden }
+[data-app-now][data-app-on] [data-app-vbody] { display: flex !important; flex-direction: column; gap: 8px !important; padding: 0 6px 6px !important }
+[data-app-now][data-app-on] [data-app-vbody] > * { margin: 0 !important }
+[data-app-now][data-app-on] [data-app-vbody] > :empty { display: none !important }
+/* アイコンは帯に少しかけ、その横に名前と ID */
+[data-app-now][data-app-on] [data-app-vtop] { position: relative; display: grid !important; grid-template-columns: 56px 1fr; column-gap: 9px !important; row-gap: 0 !important; align-items: start }
+[data-app-now][data-app-on] [data-app-vrow] { display: contents !important }
+[data-app-now][data-app-on] [data-app-vface] { position: relative !important; inset: auto !important; transform: none !important; margin: -18px 0 0 !important; padding: 3px; width: 56px !important; height: 56px !important; box-sizing: border-box; border-radius: 16px !important; background: var(--app-card) !important }
+[data-app-now][data-app-on] [data-app-vface] :is(a, div, img) { position: static !important; display: block; margin: 0 !important; padding: 0 !important; width: 50px !important; height: 50px !important; border: 0 !important; border-radius: 13px !important; clip-path: none !important }
+[data-app-now][data-app-on] [data-app-vnames] { grid-column: 2; grid-row: 1; min-width: 0; margin: 0 !important; padding-top: 5px; gap: 0 !important }
+[data-app-now][data-app-on] [data-app-vnames] > :first-child, [data-app-now][data-app-on] [data-app-vnames] > :first-child * { font-size: 15px !important; line-height: 19px !important; font-weight: 700 !important }
+[data-app-now][data-app-on] [data-app-vnames] > :last-child:not(:first-child), [data-app-now][data-app-on] [data-app-vnames] > :last-child:not(:first-child) * { font-size: 12px !important; line-height: 16px !important; color: var(--app-sub) !important }
+/* 「フォロー中」などは、帯の右下にガラスで重ねる。帯がなければ、名前の右上 */
+[data-app-now][data-app-on] [data-app-vrow] > :not([data-app-vface]) { position: absolute !important; z-index: 2; top: -35px; right: 0; display: flex !important; gap: 6px !important; width: auto !important; margin: 0 !important }
+[data-app-now][data-app-on] [data-app-vcard2] [data-app-deed] { top: 0; margin: 0 !important }
+[data-app-now][data-app-on] [data-app-vcard2] [data-app-deed][data-app-solid] { background: CanvasText !important }
+[data-app-now][data-app-on] [data-app-vcard2] [data-app-deed][data-app-solid] * { color: Canvas !important }
+[data-app-now][data-app-on] [data-app-vcard2]:not(:has([data-app-vcover])) [data-app-vface] { margin-top: 6px !important }
+[data-app-now][data-app-on] [data-app-vcard2]:not(:has([data-app-vcover])) [data-app-vtop] { padding-top: 34px }
+[data-app-now][data-app-on] [data-app-vcard2]:not(:has([data-app-vcover])) [data-app-vrow] > :not([data-app-vface]) { top: 6px }
+[data-app-now][data-app-on] [data-app-vabout] { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden !important }
+[data-app-now][data-app-on] [data-app-vabout] a { color: AccentColor !important }
+[data-app-now][data-app-on] [data-app-vcard2] [data-app-stats2] > * { margin: 0 !important; padding: 6px 10px }
+/* 共通のフォロワー */
+[data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]), [data-app-now][data-app-on] [data-app-vbody] > :not([data-app-vtop], [data-app-vabout], :has([data-app-stats2]), [data-app-stats2]) * { font-size: 11px !important; line-height: 15px !important; color: var(--app-sub) !important }

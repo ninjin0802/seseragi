@@ -66,20 +66,22 @@ struct MainView: View {
 struct ColumnView: View {
     let browser: Browser
     @State private var room: CGFloat = 800
+    @Environment(Settings.self) private var settings: Settings?
+    @Environment(\.colorScheme) private var scheme
+    private var card: Color { settings?.backdrop.card(settings?.backdropDepth ?? 0, dark: scheme == .dark)?.color ?? Color(nsColor: .textBackgroundColor) }
 
     var body: some View {
         VStack(spacing: 0) {
             if let composer = browser.composer {
                 WebView(view: composer.webView)
                     .id(ObjectIdentifier(composer))
-                    .overlay { if !composer.isReady { Color(nsColor: .textBackgroundColor).overlay { ProgressView().controlSize(.small) } } }
+                    .overlay { if !composer.isReady { card.overlay { ProgressView().controlSize(.small) } } }
                     .frame(height: min(composer.height, max(120, room - 190))) // 一覧に 160 pt 残す
                     .frame(maxWidth: 490) // shortcut: これより広いと X が別の作りで出す。新しい作りに対応したら外す
-                    .clipShape(.rect(cornerRadius: 16))
+                    .clipShape(.rect(cornerRadius: 18))
                     .overlay(alignment: .topTrailing) { if composer.asks { LeavePanel(answer: composer.answer).transition(.opacity) } }
                     .animation(.easeOut(duration: 0.12), value: composer.asks)
-                    .padding(5)
-                    .glassEffect(in: .rect(cornerRadius: 21))
+                    .glassEffect(in: .rect(cornerRadius: 18))
                     .padding([.horizontal, .bottom], 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(1) // ガラスの影を、一覧の四角い面で切らせない

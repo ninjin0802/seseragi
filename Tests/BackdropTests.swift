@@ -14,6 +14,7 @@ struct BackdropTests {
                 for step in 1...20 {
                     guard let paper = item.tint(Double(step) / 20, dark: dark) else { #expect(item == .standard || item == .photo); continue }
                     #expect(paper.isReadable(dark: dark), "\(item) \(dark) \(step)")
+                    #expect(item.card(Double(step) / 20, dark: dark)?.isReadable(dark: dark) == true, "紙 \(item) \(dark) \(step)")
                 }
             }
         }
